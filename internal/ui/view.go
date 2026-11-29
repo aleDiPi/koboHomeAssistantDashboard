@@ -101,6 +101,7 @@ const (
 	navHeight    = 68
 	windowLow    = 140
 	actionLow    = 96
+	contactLow   = 72
 	radius       = 18
 )
 
@@ -127,13 +128,20 @@ func body(w, h int) image.Rectangle {
 	return image.Rect(margin, headerHeight+gap, w-margin, h-navHeight-2*margin)
 }
 
-// flow places the content of a page: each kind of entity in its own grid, one
-// under the other, the calendar taking what is left. What does not fit goes to
-// further sheets.
+// cell is one thing to place: an entity and how it is drawn.
+type cell struct {
+	kind blockKind
+	item config.Item
+}
+
+// flow places the content of a page: each kind of thing in its own grid, one
+// under the other, the calendar taking what is left. Covers and the buttons
+// that run things share a grid, and plain sensors of a window or door get a
+// low one, so that a busy page still fits on one sheet. What does not fit goes
+// to further sheets.
 func flow(p config.Page, area image.Rectangle, landscape bool) (blocks []block, sheets int) {
 	type section struct {
-		kind                  blockKind
-		items                 []config.Item
+		cells                 []cell
 		cols, lowest, highest int
 	}
 	cols := func(wide, tall int) int {
@@ -142,22 +150,44 @@ func flow(p config.Page, area image.Rectangle, landscape bool) (blocks []block, 
 		}
 		return tall
 	}
+	var sensors, lights, climate, controls, contacts []cell
+	add := func(list *[]cell, kind blockKind, items []config.Item) {
+		for _, it := range items {
+			*list = append(*list, cell{kind, it})
+		}
+	}
+	add(&sensors, sensorBlock, p.Sensors)
+	add(&lights, lightBlock, p.Lights)
+	add(&climate, climateBlock, p.Climate)
+	for _, it := range p.Windows {
+		if strings.HasPrefix(it.Entity, "cover.") {
+			controls = append(controls, cell{windowBlock, it})
+		} else {
+			contacts = append(contacts, cell{windowBlock, it})
+		}
+	}
+	covers := len(controls)
+	add(&controls, actionBlock, p.Actions)
+	controlLow, controlHigh := windowLow, 170
+	if covers == 0 {
+		controlLow, controlHigh = actionLow, 130
+	}
+
 	var sections []section
 	for _, s := range []section{
-		{sensorBlock, p.Sensors, 4, sensorHeight, sensorHeight + 20},
-		{lightBlock, p.Lights, cols(4, 3), lightHeight, 190},
-		{climateBlock, p.Climate, cols(2, 1), climateH, 200},
-		{windowBlock, p.Windows, cols(2, 1), windowLow, 170},
-		{actionBlock, p.Actions, cols(2, 1), actionLow, 130},
+		{sensors, 4, sensorHeight, sensorHeight + 20},
+		{lights, cols(4, 3), lightHeight, 190},
+		{climate, cols(2, 1), climateH, 200},
+		{controls, cols(2, 1), controlLow, controlHigh},
+		{contacts, cols(2, 1), contactLow, 120},
 	} {
-		if len(s.items) > 0 {
+		if len(s.cells) > 0 {
 			sections = append(sections, s)
 		}
 	}
 
 	sheet, y := 0, area.Min.Y
 	for n, s := range sections {
-		// Only the last grid may stretch over the remaining space.
 		// With several kinds on one page the others stay compact.
 		if n < len(sections)-1 && len(sections) > 2 {
 			s.highest = s.lowest
@@ -167,17 +197,18 @@ func flow(p config.Page, area image.Rectangle, landscape bool) (blocks []block, 
 		if area.Max.Y-y < s.lowest {
 			sheet, y = sheet+1, area.Min.Y
 		}
-		rows := (len(s.items) + s.cols - 1) / s.cols
+		rows := (len(s.cells) + s.cols - 1) / s.cols
 		space := area.Max.Y - y
 		height := max(s.lowest, min(s.highest, (space-(rows-1)*gap)/rows))
 		width := (area.Dx() - (s.cols-1)*gap) / s.cols
-		for i := 0; i < len(s.items); i += s.cols {
+		for i := 0; i < len(s.cells); i += s.cols {
 			if y+height > area.Max.Y && y > area.Min.Y {
 				sheet, y = sheet+1, area.Min.Y
 			}
-			for j := 0; j < s.cols && i+j < len(s.items); j++ {
+			for j := 0; j < s.cols && i+j < len(s.cells); j++ {
 				x := area.Min.X + j*(width+gap)
-				blocks = append(blocks, block{s.kind, s.items[i+j], image.Rect(x, y, x+width, y+height), sheet})
+				c := s.cells[i+j]
+				blocks = append(blocks, block{c.kind, c.item, image.Rect(x, y, x+width, y+height), sheet})
 			}
 			y += height + gap
 		}

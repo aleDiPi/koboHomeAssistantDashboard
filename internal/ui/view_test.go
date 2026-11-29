@@ -184,3 +184,33 @@ func TestCrop(t *testing.T) {
 		}
 	}
 }
+
+// Thermostats, three covers, a script and two contact sensors fit one sheet.
+func TestBusyClimatePageFitsOneSheet(t *testing.T) {
+	items := func(domain string, n int) (out []config.Item) {
+		for i := range n {
+			out = append(out, config.Item{Entity: domain + string(rune(97+i))})
+		}
+		return out
+	}
+	p := config.Page{
+		Climate: items("climate.", 2),
+		Windows: append(items("cover.", 3), items("binary_sensor.", 2)...),
+		Actions: items("script.", 1),
+	}
+	area := body(1024, 758)
+	blocks, sheets := flow(p, area, true)
+	if len(blocks) != 8 || sheets != 1 {
+		t.Fatalf("%d blocks on %d sheets", len(blocks), sheets)
+	}
+	for i, b := range blocks {
+		if !b.rect.In(area) || b.rect.Dy() < contactLow {
+			t.Errorf("block %d: %v", i, b.rect)
+		}
+		for _, o := range blocks[:i] {
+			if o.rect.Overlaps(b.rect) {
+				t.Errorf("overlap %v %v", o.rect, b.rect)
+			}
+		}
+	}
+}
