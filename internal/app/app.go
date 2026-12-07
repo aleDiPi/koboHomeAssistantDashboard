@@ -40,6 +40,9 @@ const (
 	tempExpiry    = 8 * time.Second        // give up waiting for confirmation
 	confirmWindow = 4 * time.Second
 	maxPartials   = 60 // flash after this many partial updates, against ghosting
+	// Touches queued while the whole screen was being redrawn are read right
+	// after it: within this time they are dropped.
+	deafAfterFlash = 600 * time.Millisecond
 )
 
 type pending struct {
@@ -64,6 +67,7 @@ type App struct {
 	partials   int
 
 	lastTouch time.Time
+	deafUntil time.Time // touches before this are ignored
 	rendered  time.Time
 	asleep    bool // showing the lock screen
 	buttons   <-chan struct{}
@@ -148,6 +152,11 @@ func (a *App) Run(ctx context.Context, taps <-chan image.Point) error {
 		case p, ok := <-taps:
 			if !ok {
 				return errors.New("touch input lost")
+			}
+			// Aimed at a screen that was not there yet.
+			if time.Now().Before(a.deafUntil) {
+				log.Printf("tap %v ignored: screen was redrawing", p)
+				continue
 			}
 			locked := a.asleep
 			a.userWake(time.Now())
@@ -286,7 +295,8 @@ func (a *App) render(flash bool) {
 
 	if flash {
 		a.lastFlash, a.partials = time.Now(), 0
-		a.show(next.Image.Rect, screen.Flash)
+		a.show(next.Image.Rect, screen.Flash) // returns when the panel is done
+		a.deafUntil = time.Now().Add(deafAfterFlash)
 		return
 	}
 	for _, r := range changed {
