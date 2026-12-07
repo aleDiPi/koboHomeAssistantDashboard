@@ -117,7 +117,7 @@ func run() error {
 		dashboard.SetPictures(picture)
 	}
 	if button != nil {
-		dashboard.EnableStandby(button)
+		dashboard.SetButton(button)
 	}
 	log.Printf("version %s", version)
 	// Only on the device: the simulator has nothing to replace.

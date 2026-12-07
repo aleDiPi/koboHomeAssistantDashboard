@@ -1,7 +1,6 @@
 package kobo
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -10,12 +9,7 @@ import (
 	"time"
 )
 
-const (
-	batteryStatus = "/sys/class/power_supply/mc13892_bat/status"
-	powerState    = "/sys/power/state"
-	// Netronix switch that prepares the drivers for a suspend.
-	powerExtended = "/sys/power/state-extended"
-)
+const batteryStatus = "/sys/class/power_supply/mc13892_bat/status"
 
 // BatteryStatus is the raw charging state, for the log.
 func BatteryStatus() string {
@@ -24,7 +18,7 @@ func BatteryStatus() string {
 }
 
 // Plugged reports whether the device is on external power. Unknown counts as
-// plugged, so that a surprise never sends the device to sleep.
+// plugged.
 func Plugged() bool {
 	b, err := os.ReadFile(batteryStatus)
 	return err != nil || strings.TrimSpace(string(b)) != "Discharging"
@@ -56,40 +50,5 @@ func wifi(function string) error {
 	return nil
 }
 
-// Suspend puts the device to sleep (to RAM) until the power button is pressed
-// or after d, and returns when it is awake; call Resume afterwards. The sequence
-// follows KOReader's Kobo:suspend. The Wi-Fi driver must be unloaded first:
-// suspending with it loaded can crash the kernel.
-func Suspend(d time.Duration) error {
-	// First, so that without an alarm nothing else is touched.
-	if err := setAlarm(d); err != nil {
-		return fmt.Errorf("wake alarm: %w", err)
-	}
-	if err := wifi("wifi_down"); err != nil {
-		return fmt.Errorf("not suspending: %w", err)
-	}
-	if err := write(powerExtended, "1"); err != nil {
-		return err
-	}
-	time.Sleep(2 * time.Second)
-	exec.Command("sync").Run()
-	// Returns after the device wakes up again.
-	err := write(powerState, "mem")
-	if e := write(powerExtended, "0"); err == nil {
-		err = e
-	}
-	time.Sleep(100 * time.Millisecond)
-	return err
-}
-
-// Resume brings Wi-Fi back. It does nothing if it is already up.
-func Resume() error { return wifi("wifi_up") }
-
-// Recover takes Wi-Fi down and up again.
-func Recover() error {
-	down := wifi("wifi_down")
-	if err := wifi("wifi_up"); err != nil {
-		return errors.Join(err, down)
-	}
-	return nil
-}
+// WifiAwake keeps the radio from dozing between packets.
+func WifiAwake() error { return wifi("wifi_powersave off") }

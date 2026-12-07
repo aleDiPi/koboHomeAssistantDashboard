@@ -111,11 +111,14 @@ func addToPage(p *config.Page, it config.Item) {
 func parseDashboard(result []byte) (config.Layout, error) {
 	var raw struct {
 		Views []llView `json:"views"`
+		// Our own key, at the top of the dashboard.
+		SavingWhen string `json:"kobo_saving_when"`
 	}
 	var layout config.Layout
 	if err := json.Unmarshal(result, &raw); err != nil {
 		return layout, err
 	}
+	layout.SavingWhen = raw.SavingWhen
 	notified := map[string]bool{}
 	items := 0
 	for n, v := range raw.Views {

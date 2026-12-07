@@ -77,20 +77,15 @@ type Frontlight struct {
 	Sun          string
 }
 
-// Power controls standby.
+// Power controls the lock screen, the processor and what is reported.
 type Power struct {
-	Standby bool
-	// Saving rests processor and Wi-Fi while on battery.
-	Saving bool
-	// People (or trackers) whose being "home" means somebody can look at it.
-	Presence    []string
-	Idle        time.Duration // without touches before sleeping
-	HomeRefresh time.Duration // at home, on battery
-	AwayRefresh time.Duration // with nobody at home
-	// Report publishes battery, power and light to Home Assistant; on battery
-	// only every ReportOnBattery (0 = never).
-	Report          bool
-	ReportOnBattery time.Duration
+	Standby bool          // show the lock screen when idle
+	Idle    time.Duration // without touches before locking
+	// SavingWhen is an entity: while "on" the processor runs frugally. The
+	// Home Assistant dashboard can set it too (kobo_saving_when).
+	SavingWhen string
+	// Report publishes battery, power and light to Home Assistant.
+	Report bool
 }
 
 // Screensaver is what the standby screen shows.
@@ -123,7 +118,7 @@ func Default() Config {
 		TouchDevice:      "/dev/input/event1",
 		TouchSwapXY:      true,
 		TouchMirrorX:     true,
-		Power:            Power{Idle: 2 * time.Minute, HomeRefresh: 5 * time.Minute, AwayRefresh: 15 * time.Minute, ReportOnBattery: 15 * time.Minute},
+		Power:            Power{Idle: 2 * time.Minute},
 		Screensaver:      Screensaver{Focus: 0.5, Indoor: Item{Name: "Interno"}, Outdoor: Item{Name: "Esterno"}},
 		Update: Update{
 			URL:        "https://github.com/aleDiPi/koboHomeAssistantDashboard/releases/latest/download",
@@ -277,12 +272,8 @@ func (c *Config) set(section, key, val string) error {
 		c.TouchMirrorX, err = strconv.ParseBool(val)
 	case "touch.mirror_y":
 		c.TouchMirrorY, err = strconv.ParseBool(val)
-	case "power.saving":
-		c.Power.Saving, err = strconv.ParseBool(val)
 	case "power.report":
 		c.Power.Report, err = strconv.ParseBool(val)
-	case "power.report_on_battery":
-		c.Power.ReportOnBattery, err = time.ParseDuration(val)
 	case "standby.picture":
 		c.Screensaver.Picture = val
 	case "standby.focus":
@@ -300,16 +291,15 @@ func (c *Config) set(section, key, val string) error {
 		c.Update.Key = val
 	case "update.check_every":
 		c.Update.CheckEvery, err = atLeast(val, 5*time.Minute)
+	case "power.saving", "power.presence", "power.home_refresh", "power.away_refresh", "power.report_on_battery":
+		// No longer used. Still accepted: updates over Wi-Fi do not touch
+		// dashboard.ini, which must keep loading.
+	case "power.saving_when":
+		c.Power.SavingWhen = val
 	case "power.standby":
 		c.Power.Standby, err = strconv.ParseBool(val)
-	case "power.presence":
-		c.Power.Presence = strings.Fields(strings.ReplaceAll(val, ",", " "))
 	case "power.idle":
 		c.Power.Idle, err = atLeast(val, 10*time.Second)
-	case "power.home_refresh":
-		c.Power.HomeRefresh, err = atLeast(val, time.Minute)
-	case "power.away_refresh":
-		c.Power.AwayRefresh, err = atLeast(val, time.Minute)
 	case "frontlight.manage":
 		c.Frontlight.Manage, err = strconv.ParseBool(val)
 	case "frontlight.night_level":

@@ -1,7 +1,6 @@
 package kobo
 
 import (
-	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -9,14 +8,17 @@ import (
 
 const cpufreq = "/sys/devices/system/cpu/cpu0/cpufreq/"
 
-// governor picks how the processor should scale: the most frugal governor that
-// still speeds up when there is something to draw, or the original one.
+// governor picks how the processor should scale. Saving: the most frugal
+// governor that still speeds up when there is something to draw. Otherwise a
+// responsive one, whatever was in use at the start.
 func governor(available []string, saving bool, original string) string {
+	wanted := []string{"ondemand"}
 	if saving {
-		for _, g := range []string{"conservative", "ondemand"} {
-			if slices.Contains(available, g) {
-				return g
-			}
+		wanted = []string{"conservative", "ondemand"}
+	}
+	for _, g := range wanted {
+		if slices.Contains(available, g) {
+			return g
 		}
 	}
 	return original
@@ -24,9 +26,8 @@ func governor(available []string, saving bool, original string) string {
 
 var originalGovernor string
 
-// PowerSave lets the processor and the Wi-Fi radio rest between uses, or puts
-// them back. The result says what was done, for the log; what the device does
-// not support is skipped.
+// PowerSave lets the processor rest, or puts it back. The result says what was
+// done, for the log.
 func PowerSave(saving bool) string {
 	var done []string
 	read := func(name string) string {
@@ -43,15 +44,6 @@ func PowerSave(saving bool) string {
 		} else {
 			done = append(done, "cpu "+g)
 		}
-	}
-	mode := "off"
-	if saving {
-		mode = "on"
-	}
-	if err := wifi("wifi_powersave " + mode); err != nil {
-		done = append(done, err.Error())
-	} else {
-		done = append(done, fmt.Sprintf("wifi power saving %s", mode))
 	}
 	return strings.Join(done, ", ")
 }

@@ -70,39 +70,36 @@ Design Icons, vedi `internal/ui/mdi/LICENSE.txt`).
 Le entità in `[notifications]` compaiono come etichette nell'intestazione solo
 quando sono `on` o `open`; quelle che non ci stanno sono contate in "+N".
 
-## Standby
+## Schermata di blocco e risparmio
 
-Con `standby = true` in `[power]`:
+Con `standby = true` in `[power]`, dopo `idle` senza tocchi compare la schermata
+di blocco. Il Kobo non va mai in sospensione e il Wi-Fi resta attivo: il primo
+tocco apre la dashboard (senza comandare nulla). Va quindi tenuto alimentato.
 
-| Situazione | Comportamento |
-| --- | --- |
-| In casa, alimentato | schermata di blocco, sveglio: si apre con un tocco |
-| In casa, a batteria | dorme; si aggiorna ogni `home_refresh` |
-| Nessuno in casa | dorme; si aggiorna ogni `away_refresh` |
+La schermata mostra, ritagliata a tutto schermo, l'immagine indicata in
+`[standby]` (se è una cartella, le immagini ruotano ogni giorno in ordine di
+nome; un nome come `onda@0.12.jpg` sceglie cosa tenere nel ritaglio; PNG o
+JPEG, meglio orizzontale e contrastata) con la temperatura interna e quella
+esterna.
 
-Con `saving = true`, a batteria anche da sveglio il processore usa un regime
-più parsimonioso e il Wi-Fi sonnecchia tra un pacchetto e l'altro.
+L'unico risparmio è quello del processore, comandato da un'entità di Home
+Assistant: finché è `on` rallenta, appena torna `off` è di nuovo pronto. Si
+indica nella dashboard, dall'editor YAML, in cima:
 
-Mentre dorme mostra, ritagliata a tutto schermo, l'immagine indicata in `[standby]`
-(se è una cartella, le immagini ruotano ogni giorno in ordine di nome; un nome
-come `onda@0.12.jpg` sceglie cosa tenere nel ritaglio) (PNG o JPEG, meglio
-orizzontale e contrastata) con la temperatura della sala e quella esterna; alla
-pressione del tasto compare subito "Mi sto riattivando…".
+```yaml
+kobo_saving_when: input_boolean.kobo_risparmio
+```
 
-Dopo `idle` senza tocchi compare la schermata di blocco. Se il Kobo resta
-sveglio, il primo tocco apre la dashboard (senza comandare nulla). Se invece
-dorme, il touch non risponde: premi il
-tasto di accensione. Lo schermo mostra "Standby" con l'ora dell'ultimo
-aggiornamento.
+oppure con `saving_when` in `[power]`.
 
 ## Sensori in Home Assistant
 
 Con `report = true` compaiono `sensor.kobo_batteria`,
-`binary_sensor.kobo_alimentazione`, `sensor.kobo_modalita` e
-`sensor.kobo_luce`, più `sensor.kobo_tensione_batteria` se il dispositivo la
-fornisce. Alimentato li aggiorna a ogni cambiamento (almeno ogni
-minuto); a batteria solo ogni `report_on_battery`. Dopo un riavvio di Home
-Assistant ricompaiono al primo invio.
+`binary_sensor.kobo_alimentazione`, `sensor.kobo_modalita` (attivo, blocco,
+risparmio) e `sensor.kobo_luce`, più `sensor.kobo_tensione_batteria` se il
+dispositivo la fornisce. Si aggiornano a ogni cambiamento e almeno ogni minuto,
+così un'automazione può caricare il Kobo con una presa comandata. Dopo un
+riavvio di Home Assistant ricompaiono al primo invio.
 
 ## Luce dello schermo
 

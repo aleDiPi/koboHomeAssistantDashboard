@@ -71,32 +71,6 @@ associated() {
     wpa_cli -i "${INTERFACE:-eth0}" status | grep -q "^wpa_state=COMPLETED"
 }
 
-# Takes Wi-Fi down completely before a suspend. Refuses (and so cancels the
-# suspend) if the driver cannot be unloaded: sleeping with it loaded can crash
-# the kernel.
-wifi_down() {
-    interface=${INTERFACE:-eth0}
-    if [ -z "$WIFI_MODULE" ]; then
-        echo "unknown Wi-Fi driver"
-        return 1
-    fi
-    killall -q udhcpc default.script dhcpcd
-    wpa_cli -i "$interface" terminate
-    killall -q wpa_supplicant
-    broadcom down
-    ifconfig "$interface" down
-    sleep 1
-    if grep -q "^$WIFI_MODULE " /proc/modules; then
-        rmmod "$WIFI_MODULE" || return 1
-    fi
-    if grep -q "^sdio_wifi_pwr " /proc/modules; then
-        rmmod sdio_wifi_pwr
-    else
-        ./kobodash -wifi-power off
-    fi
-    echo "down"
-}
-
 # Lets the radio doze between packets ("on") or not ("off").
 wifi_powersave() {
     command -v iwconfig > /dev/null || { echo "no iwconfig"; return 1; }

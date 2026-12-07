@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	reportOnPower = time.Minute      // on mains power
-	reportCheck   = 10 * time.Second // how often changes are looked for
+	reportEvery = time.Minute      // even if nothing changed
+	reportCheck = 10 * time.Second // how often changes are looked for
 )
 
 // deviceState is what is published about the Kobo itself.
@@ -21,21 +21,15 @@ type deviceState struct {
 	plugged bool
 	light   int // -1 if the light is not managed
 	asleep  bool
+	saving  bool
 }
 
-// due decides whether to publish now. On mains power: on every change and once
-// a minute. On battery, to save it: only rarely, plus once when the cable is
-// removed, so that Home Assistant knows.
-func due(now, last time.Time, current, sent deviceState, onBattery time.Duration) bool {
+// due decides whether to publish now: on every change and once a minute. On
+// battery too, as a smart plug may be charging the device by these readings.
+func due(now, last time.Time, current, sent deviceState) bool {
 	// The voltage jitters all the time: it travels with the other reasons.
 	current.voltage, sent.voltage = 0, 0
-	switch {
-	case last.IsZero() || current.plugged != sent.plugged:
-		return true
-	case current.plugged:
-		return current != sent || now.Sub(last) >= reportOnPower
-	}
-	return onBattery > 0 && now.Sub(last) >= onBattery
+	return last.IsZero() || current != sent || now.Sub(last) >= reportEvery
 }
 
 func sensors(s deviceState) []ha.Sensor {
@@ -50,11 +44,11 @@ func sensors(s deviceState) []ha.Sensor {
 	if s.plugged {
 		plugged = "on"
 	}
-	if s.asleep {
-		mode = "standby"
-		if s.plugged {
-			mode = "blocco"
-		}
+	switch {
+	case s.saving:
+		mode = "risparmio"
+	case s.asleep:
+		mode = "blocco"
 	}
 	out := []ha.Sensor{
 		{Entity: "sensor.kobo_batteria", State: strconv.Itoa(s.battery),
@@ -78,7 +72,7 @@ func sensors(s deviceState) []ha.Sensor {
 
 // report publishes the device sensors when due. It does not block.
 func (a *App) report(now time.Time) {
-	if !a.cfg.Power.Report || a.waking || now.Sub(a.reportChecked) < reportCheck {
+	if !a.cfg.Power.Report || now.Sub(a.reportChecked) < reportCheck {
 		return
 	}
 	a.reportChecked = now
@@ -87,11 +81,12 @@ func (a *App) report(now time.Time) {
 	if !connected || battery < 0 { // no battery: not running on the device
 		return
 	}
-	current := deviceState{battery: battery, voltage: kobo.Voltage(), plugged: a.plugged(), light: a.light, asleep: a.asleep}
+	current := deviceState{battery: battery, voltage: kobo.Voltage(), plugged: a.plugged(), light: a.light, asleep: a.asleep,
+		saving: a.saving != nil && *a.saving}
 	if !a.cfg.Frontlight.Manage {
 		current.light = -1
 	}
-	if !due(now, a.reported, current, a.sent, a.cfg.Power.ReportOnBattery) {
+	if !due(now, a.reported, current, a.sent) {
 		return
 	}
 	a.reported, a.sent = now, current

@@ -31,7 +31,7 @@ func (a *App) SetUpdater(u Updater, every time.Duration) {
 // checkUpdate is called regularly while awake. The download runs apart, so
 // that touches are served meanwhile.
 func (a *App) checkUpdate(ctx context.Context, now time.Time) {
-	if a.updater == nil || a.dark {
+	if a.updater == nil {
 		return
 	}
 	if _, connected, _ := a.src.Snapshot(); !connected {

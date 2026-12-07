@@ -21,6 +21,7 @@ type Page struct {
 type Layout struct {
 	Pages         []Page
 	Notifications []Item // chips in the header while on or open
+	SavingWhen    string // entity that asks the processor to rest
 }
 
 // LocalLayout builds the pages from the lists in the configuration file.
@@ -84,7 +85,9 @@ func (c Config) Watched(l Layout) []string {
 				lists = append(lists, []Item{{Entity: id}})
 			}
 		}
-		for _, id := range c.Power.Presence {
+	}
+	for _, id := range []string{l.SavingWhen, c.Power.SavingWhen} {
+		if id != "" {
 			lists = append(lists, []Item{{Entity: id}})
 		}
 	}

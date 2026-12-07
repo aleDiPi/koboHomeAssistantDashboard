@@ -63,24 +63,17 @@ type App struct {
 	lastFlash  time.Time
 	partials   int
 
-	lastTouch  time.Time
-	rendered   time.Time
-	power      Power // nil when standby is not possible
-	asleep     bool  // showing the lock screen
-	dark       bool  // locked to suspend: light off, only the button wakes
-	waking     bool  // waiting for fresh data after a suspend
-	wakeLimit  time.Time
-	awakeUntil time.Time
-	buttons    <-chan struct{}
+	lastTouch time.Time
+	rendered  time.Time
+	asleep    bool // showing the lock screen
+	buttons   <-chan struct{}
 
 	batteryLevel  func() int
 	plugged       func() bool
 	reported      time.Time
 	reportChecked time.Time
 	saving        *bool // nil until applied
-	savingChecked time.Time
-	wifiLost      bool // Wi-Fi did not come back from a suspend
-	retryWifi     time.Time
+	setSaving     func(bool) string
 
 	updater          Updater // nil when updates are off
 	checkEvery       time.Duration
@@ -101,14 +94,11 @@ type App struct {
 
 func New(cfg config.Config, src Source, disp screen.Display, loc *time.Location) *App {
 	return &App{cfg: cfg, src: src, disp: disp, loc: loc, temps: map[string]*pending{}, light: -1, battery: -1,
-		batteryLevel: kobo.Battery, plugged: kobo.Plugged}
+		batteryLevel: kobo.Battery, plugged: kobo.Plugged, setSaving: kobo.PowerSave}
 }
 
-// EnableStandby lets the device sleep; button reports presses of the power
-// button while it is awake.
-func (a *App) EnableStandby(button <-chan struct{}) {
-	a.power, a.buttons = device{}, button
-}
+// SetButton makes presses of the power button open the lock screen.
+func (a *App) SetButton(button <-chan struct{}) { a.buttons = button }
 
 // Run serves taps and updates until the user taps "Esci" twice or ctx ends.
 func (a *App) Run(ctx context.Context, taps <-chan image.Point) error {
@@ -117,7 +107,7 @@ func (a *App) Run(ctx context.Context, taps <-chan image.Point) error {
 	}
 	a.battery = kobo.Battery()
 	a.lastTouch = time.Now()
-	a.awakeUntil = a.lastTouch.Add(startGrace)
+	go wifiAwake()
 	a.updateLight(time.Time{})
 	a.render(true)
 	redraw := time.NewTimer(time.Hour)
@@ -141,12 +131,10 @@ func (a *App) Run(ctx context.Context, taps <-chan image.Point) error {
 		case <-a.src.Updates():
 			schedule(settleDelay)
 			a.updateLight(time.Now())
+			a.powerSave()
 		case <-redraw.C:
 			redrawAt = time.Time{}
-			// Just woken, the screen keeps the old picture until there is news.
-			if !a.waking {
-				a.render(false)
-			}
+			a.render(false)
 		case newer := <-a.found:
 			if newer != a.updateReady {
 				a.updateReady = newer
@@ -196,10 +184,10 @@ func (a *App) Run(ctx context.Context, taps <-chan image.Point) error {
 			if a.frame.Countdown && now.Sub(a.rendered) >= ui.CountdownStep {
 				schedule(0)
 			}
-			a.powerSave(now)
+			a.powerSave()
 			a.checkUpdate(ctx, now)
 			a.report(now)
-			a.standby(now)
+			a.lockWhenIdle(now)
 			if a.flushTemps(now) {
 				schedule(0)
 			}
@@ -233,7 +221,7 @@ func (a *App) model() ui.Model {
 		Layout: a.src.Layout(), States: states,
 		Config: a.cfg.Screensaver, Picture: a.picture, Connected: connected,
 		Now: a.now(), View: a.view, Page: a.page, Pending: map[string]float64{},
-		Armed: a.armed, Touch: !a.dark,
+		Armed:       a.armed,
 		UpdateReady: a.updateReady, UpdateFailed: a.updateFailed,
 
 		History: a.src.History(), Battery: a.battery, Events: a.src.Events(),
@@ -245,9 +233,6 @@ func (a *App) model() ui.Model {
 		m.Status = "Non connesso"
 	default:
 		m.Status = "Connessione…"
-	}
-	if a.wifiLost {
-		m.Connected, m.Status = false, "Wi-Fi perso · Esci per riavviare"
 	}
 	for id, p := range a.temps {
 		if v, ok := states[id].Float("temperature"); ok && p.sent && math.Abs(v-p.value) < 0.01 {

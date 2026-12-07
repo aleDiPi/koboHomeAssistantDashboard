@@ -139,7 +139,7 @@ func TestCountdown(t *testing.T) {
 }
 
 func TestSpecialScreensHaveNothingToTap(t *testing.T) {
-	for _, f := range []Frame{RenderSleep(Model{Battery: 50}, 1024, 758), RenderWaking(1024, 758)} {
+	for _, f := range []Frame{RenderSleep(Model{Battery: 50}, 1024, 758)} {
 		if f.View >= 0 {
 			t.Errorf("view %d", f.View)
 		}
