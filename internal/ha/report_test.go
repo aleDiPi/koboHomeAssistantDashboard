@@ -1,30 +1,93 @@
 package ha
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/aleDiPi/koboHomeAssistantDashboard/internal/config"
 )
 
-func TestReport(t *testing.T) {
-	var path, auth, body string
+// server records the requests; answer decides status and body.
+func server(t *testing.T, answer func(r *http.Request) (int, string)) (*Client, *[]string) {
+	var seen []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
-		path, auth, body = r.URL.Path, r.Header.Get("Authorization"), string(b)
-		w.WriteHeader(http.StatusCreated)
+		if r.Header.Get("Authorization") != "Bearer secret" {
+			t.Error("no token")
+		}
+		seen = append(seen, r.Method+" "+r.URL.Path+" "+string(b))
+		status, body := answer(r)
+		w.WriteHeader(status)
+		io.WriteString(w, body)
 	}))
-	defer srv.Close()
-
+	t.Cleanup(srv.Close)
 	cfg := config.Default()
 	cfg.URL, cfg.Token = srv.URL, "secret"
-	err := NewClient(cfg).Report([]Sensor{{Entity: "sensor.x", State: "80", Attr: map[string]any{"unit_of_measurement": "%"}}})
-	if err != nil {
+	return NewClient(cfg), &seen
+}
+
+var battery = []Sensor{{Entity: "sensor.kobo_batteria", State: "80",
+	Attr: map[string]any{"friendly_name": "Kobo batteria", "unit_of_measurement": "%"}}}
+
+func TestReportCreatesAnMQTTDevice(t *testing.T) {
+	discoveryPause = 0
+	c, seen := server(t, func(r *http.Request) (int, string) {
+		if r.Method == http.MethodGet {
+			return 200, `{"attributes":{"friendly_name":"Kobo batteria"}}`
+		}
+		return 200, "[]"
+	})
+	for range 2 {
+		if err := c.Report(battery); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Old state removed and discovery sent once, then only values.
+	want := []string{"GET /api/states/", "DELETE /api/states/", "POST /api/services/mqtt/publish",
+		"POST /api/services/mqtt/publish", "POST /api/services/mqtt/publish"}
+	if len(*seen) != len(want) {
+		t.Fatalf("%q", *seen)
+	}
+	for i, w := range want {
+		if !strings.HasPrefix((*seen)[i], w) {
+			t.Errorf("request %d: %s", i, (*seen)[i])
+		}
+	}
+	var sent struct {
+		Topic, Payload string
+		Retain         bool
+	}
+	_, body, _ := strings.Cut((*seen)[2], "publish ")
+	if err := json.Unmarshal([]byte(body), &sent); err != nil || !sent.Retain ||
+		sent.Topic != "homeassistant/sensor/kobodash/batteria/config" ||
+		!strings.Contains(sent.Payload, `"name":"Batteria"`) ||
+		!strings.Contains(sent.Payload, `"default_entity_id":"sensor.kobo_batteria"`) {
+		t.Errorf("discovery %+v %v", sent, err)
+	}
+	if !strings.Contains((*seen)[3], `{\"batteria\":\"80\"}`) {
+		t.Errorf("state %s", (*seen)[3])
+	}
+}
+
+func TestReportWithoutMQTT(t *testing.T) {
+	c, seen := server(t, func(r *http.Request) (int, string) {
+		switch {
+		case r.URL.Path == "/api/services/mqtt/publish":
+			return 400, "unknown service"
+		case r.Method == http.MethodGet:
+			return 404, ""
+		}
+		return 201, ""
+	})
+	if err := c.Report(battery); err != nil {
 		t.Fatal(err)
 	}
-	if path != "/api/states/sensor.x" || auth != "Bearer secret" || body != `{"state":"80","attributes":{"unit_of_measurement":"%"}}` {
-		t.Errorf("%s %s %s", path, auth, body)
+	last := (*seen)[len(*seen)-1]
+	if last != `POST /api/states/sensor.kobo_batteria {"state":"80","attributes":{"friendly_name":"Kobo batteria","unit_of_measurement":"%"}}` {
+		t.Errorf("%s", last)
 	}
 }

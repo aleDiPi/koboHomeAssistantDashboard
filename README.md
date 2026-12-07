@@ -94,12 +94,17 @@ oppure con `saving_when` in `[power]`.
 
 ## Sensori in Home Assistant
 
-Con `report = true` compaiono `sensor.kobo_batteria`,
-`binary_sensor.kobo_alimentazione`, `sensor.kobo_modalita` (attivo, blocco,
-risparmio) e `sensor.kobo_luce`, più `sensor.kobo_tensione_batteria` se il
-dispositivo la fornisce. Si aggiornano a ogni cambiamento e almeno ogni minuto,
-così un'automazione può caricare il Kobo con una presa comandata. Dopo un
-riavvio di Home Assistant ricompaiono al primo invio.
+Con `report = true` il Kobo pubblica batteria, alimentazione, modalità (attivo,
+blocco, risparmio), luce dello schermo e, se il dispositivo la fornisce, la
+tensione. Se Home Assistant ha l'integrazione **MQTT** compare un dispositivo
+**Kobo** (MQTT discovery): i messaggi passano dal servizio `mqtt.publish` con lo
+stesso token, quindi sul Kobo non servono le credenziali del broker. Senza
+notizie per 15 minuti i sensori risultano non disponibili. Senza MQTT sono
+semplici stati, che spariscono al riavvio di Home Assistant fino all'invio
+successivo. Il token deve essere di un utente amministratore.
+
+Si aggiornano a ogni cambiamento e almeno ogni minuto, così un'automazione può
+caricare il Kobo con una presa comandata.
 
 ## Luce dello schermo
 

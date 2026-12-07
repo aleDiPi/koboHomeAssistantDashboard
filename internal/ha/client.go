@@ -58,6 +58,8 @@ var ErrAuth = errors.New("token rejected")
 // Client keeps a subscription to a fixed set of entities and reconnects on
 // its own.
 type Client struct {
+	reporting  sync.Mutex
+	announced  map[string]bool // MQTT entities already described
 	url, token string
 	cfg        config.Config
 	layout     config.Layout
