@@ -1,6 +1,9 @@
 package ha
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestParseDashboard(t *testing.T) {
 	l, err := parseDashboard([]byte(`{"views":[
@@ -43,5 +46,15 @@ func TestScriptWithTimer(t *testing.T) {
 	a := l.Pages[0].Actions
 	if len(a) != 2 || a[0].Timer != "input_number.minutes" || a[1].Timer != "5" || len(l.Pages[0].Lights) != 0 {
 		t.Errorf("%+v", l.Pages[0])
+	}
+}
+
+func TestDashboardSettings(t *testing.T) {
+	for raw, want := range map[string]time.Duration{"1m": time.Minute, "1s": 0, "soon": 0} {
+		l, err := parseDashboard([]byte(`{"kobo_lock_after":"` + raw + `","kobo_saving_when":"input_boolean.x",
+			"views":[{"cards":[{"entity":"light.a"}]}]}`))
+		if err != nil || l.LockAfter != want || l.SavingWhen != "input_boolean.x" {
+			t.Errorf("%s: %v %q %v", raw, l.LockAfter, l.SavingWhen, err)
+		}
 	}
 }

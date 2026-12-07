@@ -92,6 +92,9 @@ kobo_saving_when: input_boolean.kobo_risparmio
 
 oppure con `saving_when` in `[power]`.
 
+Allo stesso modo `kobo_lock_after: 1m` cambia dalla dashboard il tempo `idle`
+dopo cui compare la schermata di blocco.
+
 ## Sensori in Home Assistant
 
 Con `report = true` il Kobo pubblica batteria, alimentazione, modalità (attivo,

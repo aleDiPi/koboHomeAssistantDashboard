@@ -10,6 +10,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/aleDiPi/koboHomeAssistantDashboard/internal/config"
 )
@@ -113,12 +114,17 @@ func parseDashboard(result []byte) (config.Layout, error) {
 		Views []llView `json:"views"`
 		// Our own key, at the top of the dashboard.
 		SavingWhen string `json:"kobo_saving_when"`
+		LockAfter  string `json:"kobo_lock_after"`
 	}
 	var layout config.Layout
 	if err := json.Unmarshal(result, &raw); err != nil {
 		return layout, err
 	}
 	layout.SavingWhen = raw.SavingWhen
+	// Too short or unreadable counts as not set.
+	if d, err := time.ParseDuration(raw.LockAfter); err == nil && d >= 10*time.Second {
+		layout.LockAfter = d
+	}
 	notified := map[string]bool{}
 	items := 0
 	for n, v := range raw.Views {

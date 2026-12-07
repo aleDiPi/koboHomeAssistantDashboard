@@ -3,6 +3,7 @@ package config
 import (
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Page is one screen of the dashboard, reached from the bottom bar.
@@ -20,8 +21,9 @@ type Page struct {
 // or, failing that, from the lists in the configuration file.
 type Layout struct {
 	Pages         []Page
-	Notifications []Item // chips in the header while on or open
-	SavingWhen    string // entity that asks the processor to rest
+	Notifications []Item        // chips in the header while on or open
+	SavingWhen    string        // entity that asks the processor to rest
+	LockAfter     time.Duration // idle time before the lock screen, 0: as configured
 }
 
 // LocalLayout builds the pages from the lists in the configuration file.

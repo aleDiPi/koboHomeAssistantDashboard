@@ -35,8 +35,12 @@ func (a *App) powerSave() {
 // lockWhenIdle puts up the lock screen after a while without touches. The
 // device stays awake, so a touch opens the dashboard.
 func (a *App) lockWhenIdle(now time.Time) {
+	idle := a.cfg.Power.Idle
+	if d := a.src.Layout().LockAfter; d > 0 {
+		idle = d
+	}
 	if !a.cfg.Power.Standby || a.asleep || len(a.temps) > 0 || a.armed.Kind != ui.None ||
-		now.Sub(a.lastTouch) < a.cfg.Power.Idle {
+		now.Sub(a.lastTouch) < idle {
 		return
 	}
 	a.asleep = true
