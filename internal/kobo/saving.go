@@ -3,6 +3,7 @@ package kobo
 import (
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -46,4 +47,15 @@ func PowerSave(saving bool) string {
 		}
 	}
 	return strings.Join(done, ", ")
+}
+
+// Processor reads, without changing anything, the governor in use and the
+// current clock in MHz; empty and 0 if the kernel does not tell.
+func Processor() (governor string, mhz int) {
+	read := func(name string) string {
+		b, _ := os.ReadFile(cpufreq + name)
+		return strings.TrimSpace(string(b))
+	}
+	khz, _ := strconv.Atoi(read("scaling_cur_freq"))
+	return read("scaling_governor"), khz / 1000
 }

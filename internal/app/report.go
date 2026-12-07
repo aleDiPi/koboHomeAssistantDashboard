@@ -16,12 +16,14 @@ const (
 
 // deviceState is what is published about the Kobo itself.
 type deviceState struct {
-	battery int
-	voltage float64 // volts, 0 if unknown
-	plugged bool
-	light   int // -1 if the light is not managed
-	asleep  bool
-	saving  bool
+	battery  int
+	voltage  float64 // volts, 0 if unknown
+	plugged  bool
+	light    int // -1 if the light is not managed
+	asleep   bool
+	saving   bool
+	governor string // as read from the processor, empty if unknown
+	mhz      int
 }
 
 // due decides whether to publish now: on every change and once a minute. On
@@ -29,6 +31,8 @@ type deviceState struct {
 func due(now, last time.Time, current, sent deviceState) bool {
 	// The voltage jitters all the time: it travels with the other reasons.
 	current.voltage, sent.voltage = 0, 0
+	// So does the clock, which changes with every bit of work.
+	current.mhz, sent.mhz = 0, 0
 	return last.IsZero() || current != sent || now.Sub(last) >= reportEvery
 }
 
@@ -63,6 +67,14 @@ func sensors(s deviceState) []ha.Sensor {
 		out = append(out, ha.Sensor{Entity: "sensor.kobo_tensione_batteria", State: strconv.FormatFloat(s.voltage, 'f', 2, 64),
 			Attr: attr("Kobo tensione batteria", "unit_of_measurement", "V", "device_class", "voltage", "state_class", "measurement")})
 	}
+	if s.governor != "" {
+		out = append(out, ha.Sensor{Entity: "sensor.kobo_governor", State: s.governor,
+			Attr: attr("Kobo governor", "icon", "mdi:cpu-32-bit")})
+	}
+	if s.mhz > 0 {
+		out = append(out, ha.Sensor{Entity: "sensor.kobo_frequenza", State: strconv.Itoa(s.mhz),
+			Attr: attr("Kobo frequenza", "unit_of_measurement", "MHz", "device_class", "frequency", "state_class", "measurement")})
+	}
 	if s.light >= 0 {
 		out = append(out, ha.Sensor{Entity: "sensor.kobo_luce", State: strconv.Itoa(s.light),
 			Attr: attr("Kobo luce schermo", "unit_of_measurement", "%", "icon", "mdi:brightness-6")})
@@ -83,6 +95,7 @@ func (a *App) report(now time.Time) {
 	}
 	current := deviceState{battery: battery, voltage: kobo.Voltage(), plugged: a.plugged(), light: a.light, asleep: a.asleep,
 		saving: a.saving != nil && *a.saving}
+	current.governor, current.mhz = kobo.Processor()
 	if !a.cfg.Frontlight.Manage {
 		current.light = -1
 	}

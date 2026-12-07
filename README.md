@@ -99,7 +99,8 @@ dopo cui compare la schermata di blocco.
 
 Con `report = true` il Kobo pubblica batteria, alimentazione, modalità (attivo,
 blocco, risparmio), luce dello schermo e, se il dispositivo la fornisce, la
-tensione. Se Home Assistant ha l'integrazione **MQTT** compare un dispositivo
+tensione. Pubblica anche, in sola lettura, il governor del processore e la
+frequenza di quel momento. Se Home Assistant ha l'integrazione **MQTT** compare un dispositivo
 **Kobo** (MQTT discovery): i messaggi passano dal servizio `mqtt.publish` con lo
 stesso token, quindi sul Kobo non servono le credenziali del broker. Senza
 notizie per 15 minuti i sensori risultano non disponibili. Senza MQTT sono
