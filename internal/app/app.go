@@ -66,11 +66,12 @@ type App struct {
 	lastFlash  time.Time
 	partials   int
 
-	lastTouch time.Time
-	deafUntil time.Time // touches before this are ignored
-	rendered  time.Time
-	asleep    bool // showing the lock screen
-	buttons   <-chan struct{}
+	lastTouch  time.Time
+	deafUntil  time.Time     // touches before this are ignored
+	unlockTook time.Duration // from the last opening touch to the dashboard shown
+	rendered   time.Time
+	asleep     bool // showing the lock screen
+	buttons    <-chan struct{}
 
 	batteryLevel  func() int
 	plugged       func() bool
@@ -164,6 +165,8 @@ func (a *App) Run(ctx context.Context, taps <-chan image.Point) error {
 			if locked {
 				// The first touch only opens the dashboard.
 				a.render(true)
+				a.unlockTook = time.Since(a.lastTouch)
+				log.Printf("unlocked in %v", a.unlockTook.Round(10*time.Millisecond))
 				continue
 			}
 			exit, delay := a.tap(p)

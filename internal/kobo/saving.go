@@ -11,9 +11,10 @@ const cpufreq = "/sys/devices/system/cpu/cpu0/cpufreq/"
 
 // governor picks how the processor should scale. Saving: the most frugal
 // governor that still speeds up when there is something to draw. Otherwise a
-// responsive one, whatever was in use at the start.
+// fast one; "userspace" counts as fast because the clock is then set to the
+// maximum, while left alone it stays wherever it happens to be.
 func governor(available []string, saving bool, original string) string {
-	wanted := []string{"ondemand"}
+	wanted := []string{"ondemand", "performance", "userspace"}
 	if saving {
 		wanted = []string{"conservative", "ondemand"}
 	}
@@ -44,6 +45,12 @@ func PowerSave(saving bool) string {
 			done = append(done, "cpu: "+err.Error())
 		} else {
 			done = append(done, "cpu "+g)
+			if g == "userspace" && !saving {
+				if err := write(cpufreq+"scaling_setspeed", read("scaling_max_freq")); err != nil {
+					done = append(done, "clock: "+err.Error())
+				}
+			}
+			done = append(done, "available "+read("scaling_available_governors"))
 		}
 	}
 	return strings.Join(done, ", ")

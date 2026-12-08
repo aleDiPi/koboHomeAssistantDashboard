@@ -24,6 +24,7 @@ type deviceState struct {
 	saving   bool
 	governor string // as read from the processor, empty if unknown
 	mhz      int
+	unlockMS int // 0 until the screen has been unlocked once
 }
 
 // due decides whether to publish now: on every change and once a minute. On
@@ -75,6 +76,10 @@ func sensors(s deviceState) []ha.Sensor {
 		out = append(out, ha.Sensor{Entity: "sensor.kobo_frequenza", State: strconv.Itoa(s.mhz),
 			Attr: attr("Kobo frequenza", "unit_of_measurement", "MHz", "device_class", "frequency", "state_class", "measurement")})
 	}
+	if s.unlockMS > 0 {
+		out = append(out, ha.Sensor{Entity: "sensor.kobo_sblocco", State: strconv.Itoa(s.unlockMS),
+			Attr: attr("Kobo sblocco", "unit_of_measurement", "ms", "device_class", "duration", "state_class", "measurement")})
+	}
 	if s.light >= 0 {
 		out = append(out, ha.Sensor{Entity: "sensor.kobo_luce", State: strconv.Itoa(s.light),
 			Attr: attr("Kobo luce schermo", "unit_of_measurement", "%", "icon", "mdi:brightness-6")})
@@ -96,6 +101,7 @@ func (a *App) report(now time.Time) {
 	current := deviceState{battery: battery, voltage: kobo.Voltage(), plugged: a.plugged(), light: a.light, asleep: a.asleep,
 		saving: a.saving != nil && *a.saving}
 	current.governor, current.mhz = kobo.Processor()
+	current.unlockMS = int(a.unlockTook.Milliseconds())
 	if !a.cfg.Frontlight.Manage {
 		current.light = -1
 	}

@@ -3,15 +3,20 @@ package kobo
 import "testing"
 
 func TestGovernor(t *testing.T) {
-	all := []string{"userspace", "ondemand", "conservative", "performance"}
-	if g := governor(all, true, "userspace"); g != "conservative" {
-		t.Errorf("saving: %s", g)
-	}
-	if g := governor(all, false, "userspace"); g != "ondemand" {
-		t.Errorf("active: %s", g)
-	}
-	if g := governor([]string{"userspace"}, true, "userspace"); g != "userspace" {
-		t.Errorf("nothing frugal: %s", g)
+	for _, c := range []struct {
+		available []string
+		saving    bool
+		want      string
+	}{
+		{[]string{"conservative", "userspace", "ondemand", "performance"}, true, "conservative"},
+		{[]string{"conservative", "userspace", "ondemand", "performance"}, false, "ondemand"},
+		{[]string{"conservative", "userspace", "performance"}, false, "performance"},
+		{[]string{"conservative", "userspace"}, false, "userspace"},
+		{[]string{"powersave"}, true, "original"},
+	} {
+		if g := governor(c.available, c.saving, "original"); g != c.want {
+			t.Errorf("%v saving %v: %s", c.available, c.saving, g)
+		}
 	}
 }
 
