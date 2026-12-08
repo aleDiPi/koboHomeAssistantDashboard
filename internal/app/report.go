@@ -99,7 +99,7 @@ func (a *App) report(now time.Time) {
 		return
 	}
 	current := deviceState{battery: battery, voltage: kobo.Voltage(), plugged: a.plugged(), light: a.light, asleep: a.asleep,
-		saving: a.saving != nil && *a.saving}
+		saving: a.saving}
 	current.governor, current.mhz = kobo.Processor()
 	current.unlockMS = int(a.unlockTook.Milliseconds())
 	if !a.cfg.Frontlight.Manage {

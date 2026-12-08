@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"image"
+	"slices"
 	"testing"
 	"time"
 
@@ -33,17 +34,24 @@ func TestLocksWhenIdleAndStaysAwake(t *testing.T) {
 	}
 }
 
-func TestProcessorRestsOnlyWhileAsked(t *testing.T) {
+func TestProcessorRestsWhenAskedOrLocked(t *testing.T) {
 	a, src, _ := testApp(ui.Home)
 	a.cfg.Power.SavingWhen = "input_boolean.rest"
 	a.batteryLevel = func() int { return 50 }
 	var applied []bool
 	a.setSaving = func(on bool) string { applied = append(applied, on); return "" }
-	for _, state := range []string{"off", "on", "on", "unavailable"} {
-		src.states["input_boolean.rest"] = ha.State{State: state}
+	state := func(s string) {
+		src.states["input_boolean.rest"] = ha.State{State: s}
 		a.powerSave()
 	}
-	if len(applied) != 3 || applied[0] || !applied[1] || applied[2] {
+	state("off") // fast
+	a.asleep = true
+	state("off")           // locked: rests
+	a.userWake(time.Now()) // fast again at once
+	state("on")            // asked to rest
+	a.userWake(time.Now()) // a touch does not override that
+	state("unavailable")   // fast
+	if want := []bool{false, true, false, true, false}; !slices.Equal(applied, want) {
 		t.Fatalf("applied %v", applied)
 	}
 }

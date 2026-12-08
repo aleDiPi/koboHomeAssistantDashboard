@@ -16,20 +16,22 @@ func (a *App) savingEntity() string {
 	return a.cfg.Power.SavingWhen
 }
 
-// powerSave follows that entity, at once. The device never sleeps and Wi-Fi
-// stays up: only the processor changes pace. Anything but "on" means active.
+// powerSave lets the processor rest while that entity is "on" and while the lock
+// screen is up, and makes it fast again at once. The device never sleeps and
+// Wi-Fi stays up: only the processor changes pace.
 func (a *App) powerSave() {
 	// Without a battery this is not the device.
 	if a.batteryLevel() < 0 {
 		return
 	}
 	states, _, _ := a.src.Snapshot()
-	saving := states[a.savingEntity()].State == "on"
-	if a.saving != nil && *a.saving == saving {
+	a.saving = states[a.savingEntity()].State == "on"
+	rest := a.saving || a.asleep
+	if a.resting != nil && *a.resting == rest {
 		return
 	}
-	a.saving = &saving
-	log.Printf("power saving %v: %s", saving, a.setSaving(saving))
+	a.resting = &rest
+	log.Printf("processor resting %v: %s", rest, a.setSaving(rest))
 }
 
 // lockWhenIdle puts up the lock screen after a while without touches. The
@@ -47,11 +49,13 @@ func (a *App) lockWhenIdle(now time.Time) {
 	a.pickPicture()
 	a.render(false)
 	a.updateLight(now)
+	a.powerSave() // after drawing, which goes faster before
 }
 
 // userWake opens the dashboard, as after a touch.
 func (a *App) userWake(now time.Time) {
 	a.lastTouch, a.asleep = now, false
+	a.powerSave() // first of all, so that the dashboard is drawn at full speed
 	a.updateLight(now)
 }
 

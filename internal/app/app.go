@@ -77,7 +77,8 @@ type App struct {
 	plugged       func() bool
 	reported      time.Time
 	reportChecked time.Time
-	saving        *bool // nil until applied
+	saving        bool  // the saving entity is on
+	resting       *bool // processor slowed down, nil until applied
 	setSaving     func(bool) string
 
 	updater          Updater // nil when updates are off

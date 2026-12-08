@@ -82,7 +82,8 @@ nome; un nome come `onda@0.12.jpg` sceglie cosa tenere nel ritaglio; PNG o
 JPEG, meglio orizzontale e contrastata) con la temperatura interna e quella
 esterna.
 
-L'unico risparmio è quello del processore, comandato da un'entità di Home
+Sulla schermata di blocco il processore rallenta e torna veloce al primo tocco,
+prima di disegnare. L'altro risparmio, sempre del processore, comandato da un'entità di Home
 Assistant: finché è `on` rallenta, appena torna `off` è di nuovo pronto. Si
 indica nella dashboard, dall'editor YAML, in cima:
 
