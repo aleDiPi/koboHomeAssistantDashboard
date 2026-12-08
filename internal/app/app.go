@@ -107,7 +107,7 @@ func New(cfg config.Config, src Source, disp screen.Display, loc *time.Location)
 }
 
 // SetVersion tells which program is running, to be published with the sensors.
-func (a *App) SetVersion(v string) { a.version = "v" + v }
+func (a *App) SetVersion(v string) { a.version = v }
 
 // SetButton makes presses of the power button open the lock screen.
 func (a *App) SetButton(button <-chan struct{}) { a.buttons = button }

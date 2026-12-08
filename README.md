@@ -130,6 +130,8 @@ Ogni release è firmata (Ed25519): il Kobo installa solo ciò che è firmato con
 la tua chiave privata, che resta in `.keys/` sul PC. Se la nuova versione si
 chiude prima di collegarsi a Home Assistant, torna quella precedente.
 
+Le versioni sono numerate `AAAAMMGG.N` (la N-esima del giorno).
+
 ```powershell
 go run ./tools/release -init    # una volta sola: crea la chiave
 .\release.ps1 -Publish          # compila, firma e pubblica

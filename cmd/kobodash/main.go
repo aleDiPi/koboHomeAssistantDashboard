@@ -119,12 +119,12 @@ func run() error {
 	if button != nil {
 		dashboard.SetButton(button)
 	}
-	log.Printf("version %s", version)
-	dashboard.SetVersion(version)
+	number, _ := strconv.ParseInt(version, 10, 64)
+	log.Printf("version %s", update.Name(number))
+	dashboard.SetVersion(update.Name(number))
 	// Only on the device: the simulator has nothing to replace.
 	if cfg.Update.Key != "" && *simAddr == "" && !*demo {
-		current, _ := strconv.ParseInt(version, 10, 64)
-		updater, err := update.New(cfg.Update.URL, cfg.Update.Key, filepath.Dir(exe), current)
+		updater, err := update.New(cfg.Update.URL, cfg.Update.Key, filepath.Dir(exe), number)
 		if err != nil {
 			log.Printf("updates off: %v", err)
 		} else {

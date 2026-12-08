@@ -48,6 +48,16 @@ var Files = []string{"kobodash", "start.sh", "wifi.sh", "autostart.sh"}
 
 var client = &http.Client{Timeout: 5 * time.Minute}
 
+// Name writes a version as people read it. A version is the number
+// YYYYMMDDNN, shown as "YYYYMMDD.N": the Nth release of that day. Versions
+// from before this scheme are smaller numbers and are shown as they are.
+func Name(version int64) string {
+	if version < 2_000_000_000 {
+		return strconv.FormatInt(version, 10)
+	}
+	return fmt.Sprintf("%d.%d", version/100, version%100)
+}
+
 // Updater checks one address and installs into one folder.
 type Updater struct {
 	URL     string

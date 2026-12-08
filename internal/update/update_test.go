@@ -109,3 +109,11 @@ func TestRefusedReleases(t *testing.T) {
 		}
 	}
 }
+
+func TestName(t *testing.T) {
+	for v, want := range map[int64]string{0: "0", 491959: "491959", 2026120801: "20261208.1", 2026120812: "20261208.12"} {
+		if got := Name(v); got != want {
+			t.Errorf("%d: %s", v, got)
+		}
+	}
+}

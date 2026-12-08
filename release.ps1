@@ -8,8 +8,19 @@ $local = Join-Path $PSScriptRoot '.tools\go\bin\go.exe'
 $go = if (Test-Path $local) { $local } else { 'go' }
 $env:GOTOOLCHAIN = 'local'
 
-# Minutes since 2026 are always increasing and short to read.
-$version = [int64]((Get-Date).ToUniversalTime() - [datetime]'2026-01-01').TotalMinutes
+# The Nth release of the day: shown as YYYYMMDD.N, compared as the number
+# YYYYMMDDNN. Every release already on GitHub counts, drafts included.
+$day = Get-Date -Format 'yyyyMMdd'
+$tags = gh release list --limit 200 --json tagName --jq '.[].tagName'
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$last = 0
+foreach ($tag in $tags) {
+    if ($tag -match "^v$day\.(\d+)$") { $last = [Math]::Max($last, [int]$Matches[1]) }
+}
+$next = $last + 1
+if ($next -gt 99) { throw 'Troppe versioni in un giorno (massimo 99).' }
+$version = [int64]$day * 100 + $next
+$name = "$day.$next"
 
 & $go test ./...
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -27,7 +38,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 if ($Publish) {
     # Tag the commit that was built, which must already be on GitHub.
-    gh release create "v$version" --target (git rev-parse HEAD) dist\release\kobodash.zip dist\release\kobodash.zip.sig dist\release\version.txt --title "v$version" --notes $Notes --latest
+    gh release create "v$name" --target (git rev-parse HEAD) dist\release\kobodash.zip dist\release\kobodash.zip.sig dist\release\version.txt --title "v$name" --notes $Notes --latest
 } else {
-    Write-Output "Pronta in dist\release (versione $version). Con -Publish la pubblichi su GitHub."
+    Write-Output "Pronta in dist\release (versione $name). Con -Publish la pubblichi su GitHub."
 }
