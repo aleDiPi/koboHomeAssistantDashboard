@@ -21,9 +21,10 @@ import (
 
 // Sensor is one value published to Home Assistant.
 type Sensor struct {
-	Entity string         `json:"-"`
-	State  string         `json:"state"`
-	Attr   map[string]any `json:"attributes"`
+	Entity   string         `json:"-"`
+	State    string         `json:"state"`
+	Attr     map[string]any `json:"attributes"`
+	Software string         `json:"-"` // version of the program, shown on the device
 }
 
 const (
@@ -131,6 +132,9 @@ func discovery(s Sensor) (topic string, payload map[string]any) {
 		"device": map[string]any{
 			"identifiers": []string{deviceID}, "name": deviceName, "manufacturer": "Kobo",
 		},
+	}
+	if s.Software != "" {
+		payload["device"].(map[string]any)["sw_version"] = s.Software
 	}
 	if domain == "binary_sensor" {
 		payload["payload_on"], payload["payload_off"] = "on", "off"

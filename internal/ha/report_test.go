@@ -31,7 +31,7 @@ func server(t *testing.T, answer func(r *http.Request) (int, string)) (*Client, 
 }
 
 var battery = []Sensor{{Entity: "sensor.kobo_batteria", State: "80",
-	Attr: map[string]any{"friendly_name": "Kobo batteria", "unit_of_measurement": "%"}}}
+	Attr: map[string]any{"friendly_name": "Kobo batteria", "unit_of_measurement": "%"}, Software: "v7"}}
 
 func TestReportCreatesAnMQTTDevice(t *testing.T) {
 	discoveryPause = 0
@@ -65,6 +65,7 @@ func TestReportCreatesAnMQTTDevice(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &sent); err != nil || !sent.Retain ||
 		sent.Topic != "homeassistant/sensor/kobodash/batteria/config" ||
 		!strings.Contains(sent.Payload, `"name":"Batteria"`) ||
+		!strings.Contains(sent.Payload, `"sw_version":"v7"`) ||
 		!strings.Contains(sent.Payload, `"default_entity_id":"sensor.kobo_batteria"`) {
 		t.Errorf("discovery %+v %v", sent, err)
 	}

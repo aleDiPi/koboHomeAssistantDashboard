@@ -24,6 +24,7 @@ type deviceState struct {
 	saving   bool
 	governor string // as read from the processor, empty if unknown
 	mhz      int
+	version  string
 	unlockMS int // 0 until the screen has been unlocked once
 }
 
@@ -84,6 +85,13 @@ func sensors(s deviceState) []ha.Sensor {
 		out = append(out, ha.Sensor{Entity: "sensor.kobo_luce", State: strconv.Itoa(s.light),
 			Attr: attr("Kobo luce schermo", "unit_of_measurement", "%", "icon", "mdi:brightness-6")})
 	}
+	if s.version != "" {
+		out = append(out, ha.Sensor{Entity: "sensor.kobo_versione", State: s.version,
+			Attr: attr("Kobo versione", "icon", "mdi:tag")})
+		for i := range out {
+			out[i].Software = s.version
+		}
+	}
 	return out
 }
 
@@ -101,6 +109,7 @@ func (a *App) report(now time.Time) {
 	current := deviceState{battery: battery, voltage: kobo.Voltage(), plugged: a.plugged(), light: a.light, asleep: a.asleep,
 		saving: a.saving}
 	current.governor, current.mhz = kobo.Processor()
+	current.version = a.version
 	current.unlockMS = int(a.unlockTook.Milliseconds())
 	if !a.cfg.Frontlight.Manage {
 		current.light = -1

@@ -120,6 +120,7 @@ func run() error {
 		dashboard.SetButton(button)
 	}
 	log.Printf("version %s", version)
+	dashboard.SetVersion(version)
 	// Only on the device: the simulator has nothing to replace.
 	if cfg.Update.Key != "" && *simAddr == "" && !*demo {
 		current, _ := strconv.ParseInt(version, 10, 64)

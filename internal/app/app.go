@@ -87,6 +87,7 @@ type App struct {
 	found            chan int64
 	available        int64 // newer version waiting, 0 if none
 	autoUpdate       bool
+	version          string
 	updateReady      bool
 	updateFailed     bool
 	confirmedVersion bool
@@ -104,6 +105,9 @@ func New(cfg config.Config, src Source, disp screen.Display, loc *time.Location)
 	return &App{cfg: cfg, src: src, disp: disp, loc: loc, temps: map[string]*pending{}, light: -1, battery: -1,
 		batteryLevel: kobo.Battery, plugged: kobo.Plugged, setSaving: kobo.PowerSave}
 }
+
+// SetVersion tells which program is running, to be published with the sensors.
+func (a *App) SetVersion(v string) { a.version = "v" + v }
 
 // SetButton makes presses of the power button open the lock screen.
 func (a *App) SetButton(button <-chan struct{}) { a.buttons = button }
