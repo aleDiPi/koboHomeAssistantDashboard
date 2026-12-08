@@ -18,14 +18,32 @@ type Updater interface {
 	Check(context.Context) (version int64, newer bool, err error)
 	Install(context.Context) error
 	Confirm() error
+	Tried(version int64) bool
 }
 
 const installLimit = 5 * time.Minute
 
-// SetUpdater offers new versions on screen, looking for one every interval.
-func (a *App) SetUpdater(u Updater, every time.Duration) {
-	a.updater, a.checkEvery = u, every
-	a.found = make(chan bool, 1)
+// SetUpdater looks for a new version every interval and offers it on screen;
+// with auto it also installs it by itself while nobody is using the screen.
+func (a *App) SetUpdater(u Updater, every time.Duration, auto bool) {
+	a.updater, a.checkEvery, a.autoUpdate = u, every, auto
+	a.found = make(chan int64, 1)
+}
+
+// updateByItself installs a waiting version when the screen is locked, or idle
+// for as long as it takes to lock. It reports whether to restart.
+func (a *App) updateByItself(now time.Time) bool {
+	if !a.autoUpdate || a.available == 0 || len(a.temps) > 0 ||
+		!a.asleep && now.Sub(a.lastTouch) < a.cfg.Power.Idle || a.updater.Tried(a.available) {
+		return false
+	}
+	if a.install() {
+		return true
+	}
+	// Try again at the next check.
+	a.available = 0
+	a.render(true)
+	return false
 }
 
 // checkUpdate is called regularly while awake. The download runs apart, so
@@ -56,9 +74,11 @@ func (a *App) checkUpdate(ctx context.Context, now time.Time) {
 		}
 		if newer {
 			log.Printf("version %d is available", version)
+		} else {
+			version = 0
 		}
 		select {
-		case a.found <- newer:
+		case a.found <- version:
 		default:
 		}
 	}()

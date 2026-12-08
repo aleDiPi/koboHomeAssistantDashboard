@@ -119,8 +119,10 @@ tocco.
 ## Aggiornamenti via Wi-Fi
 
 La dashboard controlla ogni ora l'ultima release su GitHub. Se ce n'è una più
-nuova compare **Aggiorna** in alto: due tocchi la scaricano, la installano e
-riavviano la dashboard. `dashboard.ini` non viene mai toccato.
+nuova la installa da sola quando lo schermo è bloccato (o fermo), poi si
+riavvia. Con `auto = false` in `[update]` compare invece **Aggiorna** in alto:
+due tocchi la installano. `dashboard.ini` non viene mai toccato. Una versione
+annullata perché non funzionava non viene reinstallata da sola.
 
 Ogni release è firmata (Ed25519): il Kobo installa solo ciò che è firmato con
 la tua chiave privata, che resta in `.keys/` sul PC. Se la nuova versione si

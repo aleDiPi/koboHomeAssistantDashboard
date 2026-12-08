@@ -127,7 +127,7 @@ func run() error {
 		if err != nil {
 			log.Printf("updates off: %v", err)
 		} else {
-			dashboard.SetUpdater(updater, cfg.Update.CheckEvery)
+			dashboard.SetUpdater(updater, cfg.Update.CheckEvery, cfg.Update.Auto)
 		}
 	}
 	err = dashboard.Run(ctx, taps)

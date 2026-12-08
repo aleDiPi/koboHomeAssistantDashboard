@@ -12,19 +12,21 @@ import (
 type fakeUpdater struct {
 	installs, confirms int
 	err                error
+	tried              bool
 }
 
 func (f *fakeUpdater) Check(context.Context) (int64, bool, error) { return 2, true, nil }
 func (f *fakeUpdater) Install(context.Context) error              { f.installs++; return f.err }
 func (f *fakeUpdater) Confirm() error                             { f.confirms++; return nil }
+func (f *fakeUpdater) Tried(int64) bool                           { return f.tried }
 
 func TestUpdateIsOfferedAndNeedsTwoTaps(t *testing.T) {
 	for _, failure := range []error{nil, errors.New("bad signature")} {
 		a, _, _ := testApp(ui.Home)
 		u := &fakeUpdater{err: failure}
-		a.SetUpdater(u, time.Hour)
+		a.SetUpdater(u, time.Hour, false)
 		a.checkUpdate(context.Background(), time.Now())
-		a.updateReady = <-a.found
+		a.updateReady = <-a.found > 0
 		a.checkUpdate(context.Background(), time.Now())
 		if u.confirms != 1 {
 			t.Fatalf("confirmed %d times", u.confirms)
@@ -40,5 +42,24 @@ func TestUpdateIsOfferedAndNeedsTwoTaps(t *testing.T) {
 		if u.installs != 1 || exit != (failure == nil) || a.restart != (failure == nil) {
 			t.Errorf("failure %v: installs %d, exit %v, restart %v", failure, u.installs, exit, a.restart)
 		}
+	}
+}
+
+func TestInstallsByItselfOnlyWhenNotInUse(t *testing.T) {
+	a, _, _ := testApp(ui.Home)
+	u := &fakeUpdater{}
+	a.SetUpdater(u, time.Hour, true)
+	now := time.Now()
+	a.lastTouch, a.available = now, 2
+	if a.updateByItself(now) {
+		t.Fatal("installed while in use")
+	}
+	u.tried = true
+	if a.updateByItself(now.Add(time.Hour)) {
+		t.Fatal("installed again a version that was rolled back")
+	}
+	u.tried = false
+	if !a.updateByItself(now.Add(time.Hour)) || u.installs != 1 {
+		t.Fatal("not installed")
 	}
 }

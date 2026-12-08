@@ -104,6 +104,7 @@ type Update struct {
 	URL        string // folder holding version.txt and the signed archive
 	Key        string // Ed25519 public key, base64
 	CheckEvery time.Duration
+	Auto       bool // install by itself when the screen is not in use
 }
 
 // Default returns the settings that match a Kobo Glo (N613).
@@ -123,6 +124,7 @@ func Default() Config {
 		Update: Update{
 			URL:        "https://github.com/aleDiPi/koboHomeAssistantDashboard/releases/latest/download",
 			CheckEvery: time.Hour,
+			Auto:       true,
 		},
 		Frontlight: Frontlight{
 			Manage: true, NightLevel: 1, TouchLevel: 15,
@@ -289,6 +291,8 @@ func (c *Config) set(section, key, val string) error {
 		c.Update.URL = val
 	case "update.key":
 		c.Update.Key = val
+	case "update.auto":
+		c.Update.Auto, err = strconv.ParseBool(val)
 	case "update.check_every":
 		c.Update.CheckEvery, err = atLeast(val, 5*time.Minute)
 	case "power.saving", "power.presence", "power.home_refresh", "power.away_refresh", "power.report_on_battery":

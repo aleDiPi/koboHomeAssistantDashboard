@@ -34,6 +34,9 @@ const (
 	// Pending marks a version that has not yet proved to work; start.sh puts
 	// the previous files back if it finds it after a failure.
 	Pending = "update-pending"
+	// tried holds the last version installed. It outlives a rollback, so that a
+	// broken release is not installed again by itself.
+	tried = "update-tried"
 
 	maxArchive = 40 << 20
 	maxFile    = 30 << 20
@@ -114,7 +117,20 @@ func (u *Updater) Install(ctx context.Context) error {
 	if version <= u.Current {
 		return fmt.Errorf("version %d is not newer than %d", version, u.Current)
 	}
+	if err := writeSynced(filepath.Join(u.Dir, tried), []byte(strconv.FormatInt(version, 10))); err != nil {
+		return err
+	}
 	return swap(u.Dir, files, version)
+}
+
+// Tried reports whether this version, or a later one, was installed before.
+func (u *Updater) Tried(version int64) bool {
+	data, err := os.ReadFile(filepath.Join(u.Dir, tried))
+	if err != nil {
+		return false
+	}
+	last, err := strconv.ParseInt(strings.TrimSpace(string(data)), 10, 64)
+	return err == nil && version <= last
 }
 
 // Open verifies a release and returns its files.

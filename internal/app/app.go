@@ -83,7 +83,9 @@ type App struct {
 	updater          Updater // nil when updates are off
 	checkEvery       time.Duration
 	nextCheck        time.Time
-	found            chan bool
+	found            chan int64
+	available        int64 // newer version waiting, 0 if none
+	autoUpdate       bool
 	updateReady      bool
 	updateFailed     bool
 	confirmedVersion bool
@@ -140,8 +142,9 @@ func (a *App) Run(ctx context.Context, taps <-chan image.Point) error {
 		case <-redraw.C:
 			redrawAt = time.Time{}
 			a.render(false)
-		case newer := <-a.found:
-			if newer != a.updateReady {
+		case version := <-a.found:
+			a.available = version
+			if newer := version > 0; newer != a.updateReady {
 				a.updateReady = newer
 				schedule(0)
 			}
@@ -198,6 +201,9 @@ func (a *App) Run(ctx context.Context, taps <-chan image.Point) error {
 			}
 			a.powerSave()
 			a.checkUpdate(ctx, now)
+			if a.updateByItself(now) {
+				return ErrRestart
+			}
 			a.report(now)
 			a.lockWhenIdle(now)
 			if a.flushTemps(now) {
