@@ -119,7 +119,8 @@ tocco.
 
 ## Aggiornamenti via Wi-Fi
 
-La dashboard controlla ogni ora l'ultima release su GitHub. Se ce n'è una più
+La dashboard controlla l'ultima release su GitHub a ogni sblocco, e comunque
+ogni ora. Se ce n'è una più
 nuova la installa da sola quando lo schermo è bloccato (o fermo), poi si
 riavvia. Con `auto = false` in `[update]` compare invece **Aggiorna** in alto:
 due tocchi la installano. `dashboard.ini` non viene mai toccato. Una versione

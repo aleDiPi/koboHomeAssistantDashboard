@@ -30,11 +30,11 @@ func (a *App) SetUpdater(u Updater, every time.Duration, auto bool) {
 	a.found = make(chan int64, 1)
 }
 
-// updateByItself installs a waiting version when the screen is locked, or idle
-// for as long as it takes to lock. It reports whether to restart.
+// updateByItself installs a waiting version once the screen is locked or, where
+// there is no lock screen, idle. It reports whether to restart.
 func (a *App) updateByItself(now time.Time) bool {
-	if !a.autoUpdate || a.available == 0 || len(a.temps) > 0 ||
-		!a.asleep && now.Sub(a.lastTouch) < a.cfg.Power.Idle || a.updater.Tried(a.available) {
+	inUse := !a.asleep && (a.cfg.Power.Standby || now.Sub(a.lastTouch) < a.cfg.Power.Idle)
+	if !a.autoUpdate || a.available == 0 || len(a.temps) > 0 || inUse || a.updater.Tried(a.available) {
 		return false
 	}
 	if a.install() {

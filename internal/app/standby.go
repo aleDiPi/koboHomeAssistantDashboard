@@ -54,6 +54,9 @@ func (a *App) lockWhenIdle(now time.Time) {
 
 // userWake opens the dashboard, as after a touch.
 func (a *App) userWake(now time.Time) {
+	if a.asleep {
+		a.nextCheck = time.Time{} // opening the dashboard looks for a new version
+	}
 	a.lastTouch, a.asleep = now, false
 	a.powerSave() // first of all, so that the dashboard is drawn at full speed
 	a.updateLight(now)

@@ -63,3 +63,23 @@ func TestInstallsByItselfOnlyWhenNotInUse(t *testing.T) {
 		t.Fatal("not installed")
 	}
 }
+
+func TestLooksOnUnlockAndInstallsAtTheNextLock(t *testing.T) {
+	a, _, _ := testApp(ui.Home)
+	a.cfg.Power.Standby = true
+	a.SetUpdater(&fakeUpdater{}, time.Hour, true)
+	now := time.Now()
+	a.nextCheck, a.asleep = now.Add(time.Hour), true
+	a.userWake(now)
+	if a.nextCheck.After(now) {
+		t.Fatal("did not look on unlock")
+	}
+	a.available = 2
+	if a.updateByItself(now.Add(time.Hour)) {
+		t.Fatal("installed before the lock screen")
+	}
+	a.asleep = true
+	if !a.updateByItself(now) {
+		t.Fatal("not installed at the lock")
+	}
+}
