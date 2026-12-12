@@ -51,6 +51,20 @@ attivo.
 - Non ancora misurato: quanto del tempo va nel disegno e quanto
   nell'aggiornamento completo del pannello e-ink.
 
+## Aggiornamento dello schermo e-ink
+
+| Modo | Onda | Usato per |
+|---|---|---|
+| veloce, parziale | DU, solo bianco e nero | il riquadro appena toccato |
+| qualità, parziale | GC16, 16 grigi, senza lampeggio | i riquadri che cambiano |
+| completo, con lampeggio | GC16 su tutto lo schermo | sblocco, cambio pagina, pulizia periodica |
+
+Lo sblocco usa quello completo e aspetta che il pannello abbia finito
+(`internal/screen/fb_linux.go`). Uno sblocco in DU seguito da una pulizia
+mostrerebbe subito solo bianco e nero, poi lampeggerebbe comunque: finirebbe
+più tardi, e il guadagno percepito dipende da quanto pesa il pannello, che non
+è misurato.
+
 ## Batteria
 
 - Il consumo alle diverse frequenze non è stato misurato.
