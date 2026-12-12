@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -80,7 +81,12 @@ type framebuffer struct {
 	logicalH    int
 	marker      uint32
 	bytesPerPix int
+	copyTook    time.Duration
 }
+
+// CopyTime is how long the last Show took to copy the image, before asking the
+// panel to refresh.
+func (d *framebuffer) CopyTime() time.Duration { return d.copyTook }
 
 func ioctl(fd uintptr, req uintptr, arg unsafe.Pointer) error {
 	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, fd, req, uintptr(arg)); errno != 0 {
@@ -141,12 +147,15 @@ func (d *framebuffer) Show(img *image.Gray, r image.Rectangle, mode Mode) error 
 	if r.Dx() <= 1 || r.Dy() <= 1 {
 		return nil
 	}
+	start := time.Now()
 	for y := r.Min.Y; y < r.Max.Y; y++ {
 		for x := r.Min.X; x < r.Max.X; x++ {
 			p := RotatePoint(image.Pt(x, y), d.logicalW, d.logicalH, d.rotation)
 			d.set(p.X+int(d.vi.XOffset), p.Y+int(d.vi.YOffset), img.GrayAt(x, y).Y)
 		}
 	}
+
+	d.copyTook = time.Since(start)
 
 	pr := Rotate(r, d.logicalW, d.logicalH, d.rotation)
 	d.marker++

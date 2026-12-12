@@ -97,6 +97,10 @@ oppure con `saving_when` in `[power]`.
 Allo stesso modo `kobo_lock_after: 1m` cambia dalla dashboard il tempo `idle`
 dopo cui compare la schermata di blocco.
 
+Mentre è bloccato, il Kobo prepara la dashboard (e la rifà ogni minuto, per
+l'orologio): al tocco la mostra subito e poi aggiorna ciò che nel frattempo è
+cambiato.
+
 ## Sensori in Home Assistant
 
 Con MQTT e gli aggiornamenti attivi il dispositivo ha anche il pulsante

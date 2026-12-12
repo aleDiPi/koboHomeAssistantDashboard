@@ -50,6 +50,7 @@ func (a *App) lockWhenIdle(now time.Time) {
 	a.pickPicture()
 	a.render(false)
 	a.updateLight(now)
+	a.prepare()
 	a.powerSave() // after drawing, which goes faster before
 }
 

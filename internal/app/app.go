@@ -66,12 +66,16 @@ type App struct {
 	lastFlash  time.Time
 	partials   int
 
-	lastTouch  time.Time
-	deafUntil  time.Time     // touches before this are ignored
-	unlockTook time.Duration // from the last opening touch to the dashboard shown
-	rendered   time.Time
-	asleep     bool // showing the lock screen
-	buttons    <-chan struct{}
+	lastTouch time.Time
+	deafUntil time.Time // touches before this are ignored
+	// Where the time of the last full redraw went, and of the last unlock.
+	drawTook, panelTook time.Duration
+	unlock              unlockTimes
+	ready               *readyFrame // the dashboard drawn ahead, while locked
+	prepareTook         time.Duration
+	rendered            time.Time
+	asleep              bool // showing the lock screen
+	buttons             <-chan struct{}
 
 	batteryLevel  func() int
 	plugged       func() bool
@@ -165,7 +169,12 @@ func (a *App) Run(ctx context.Context, taps <-chan image.Point) error {
 			}
 		case <-a.buttons:
 			log.Print("power button")
+			locked := a.asleep
 			a.userWake(time.Now())
+			if locked {
+				a.open()
+				continue
+			}
 			// A flash answers the press even if nothing else changed.
 			a.render(true)
 		case p, ok := <-taps:
@@ -182,9 +191,7 @@ func (a *App) Run(ctx context.Context, taps <-chan image.Point) error {
 			log.Printf("tap %v", p)
 			if locked {
 				// The first touch only opens the dashboard.
-				a.render(true)
-				a.unlockTook = time.Since(a.lastTouch)
-				log.Printf("unlocked in %v", a.unlockTook.Round(10*time.Millisecond))
+				a.open()
 				continue
 			}
 			exit, delay := a.tap(p)
@@ -231,6 +238,9 @@ func (a *App) Run(ctx context.Context, taps <-chan image.Point) error {
 			if m := a.now().Minute(); m != minute {
 				minute = m
 				a.battery = kobo.Battery()
+				if a.asleep {
+					a.prepareAgain()
+				}
 				// A lock screen left up over midnight changes picture.
 				if old := a.picturePath; a.asleep {
 					if a.pickPicture(); a.picturePath != old {
@@ -280,6 +290,7 @@ func (a *App) model() ui.Model {
 // render draws the current model and refreshes only the areas that changed.
 func (a *App) render(flash bool) {
 	w, h := a.disp.Size()
+	start := time.Now()
 	old := a.frame
 	model := a.model()
 	var next ui.Frame
@@ -319,7 +330,9 @@ func (a *App) render(flash bool) {
 
 	if flash {
 		a.lastFlash, a.partials = time.Now(), 0
+		drawn := time.Now()
 		a.show(next.Image.Rect, screen.Flash) // returns when the panel is done
+		a.drawTook, a.panelTook = drawn.Sub(start), time.Since(drawn)
 		a.deafUntil = time.Now().Add(deafAfterFlash)
 		return
 	}

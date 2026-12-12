@@ -26,7 +26,8 @@ type deviceState struct {
 	mhz      int
 	cpu      string // clocks and governors the processor offers
 	version  string
-	unlockMS int // 0 until the screen has been unlocked once
+	unlock   unlockTimes // zero until the screen has been unlocked once
+	prepared time.Duration
 }
 
 // due decides whether to publish now: on every change and once a minute. On
@@ -82,9 +83,24 @@ func sensors(s deviceState) []ha.Sensor {
 		out = append(out, ha.Sensor{Entity: "sensor.kobo_processore", State: s.cpu,
 			Attr: attr("Kobo processore", "icon", "mdi:cpu-32-bit")})
 	}
-	if s.unlockMS > 0 {
-		out = append(out, ha.Sensor{Entity: "sensor.kobo_sblocco", State: strconv.Itoa(s.unlockMS),
-			Attr: attr("Kobo sblocco", "unit_of_measurement", "ms", "device_class", "duration", "state_class", "measurement")})
+	for _, m := range []struct {
+		id, name string
+		took     time.Duration
+	}{
+		{"sblocco", "Kobo sblocco", s.unlock.total},
+		{"sblocco_disegno", "Kobo sblocco disegno", s.unlock.draw},
+		{"sblocco_schermo", "Kobo sblocco schermo", s.unlock.screen},
+		{"sblocco_copia", "Kobo sblocco copia", s.unlock.copy},
+		{"sblocco_modifiche", "Kobo sblocco modifiche", s.unlock.fix},
+		{"preparazione", "Kobo preparazione schermata", s.prepared},
+	} {
+		// The preparation is known from the first lock, the rest from the
+		// first unlock.
+		if m.took == 0 && (s.unlock.total == 0 || m.id == "preparazione") {
+			continue
+		}
+		out = append(out, ha.Sensor{Entity: "sensor.kobo_" + m.id, State: strconv.FormatInt(m.took.Milliseconds(), 10),
+			Attr: attr(m.name, "unit_of_measurement", "ms", "device_class", "duration", "state_class", "measurement")})
 	}
 	if s.light >= 0 {
 		out = append(out, ha.Sensor{Entity: "sensor.kobo_luce", State: strconv.Itoa(s.light),
@@ -116,7 +132,7 @@ func (a *App) report(now time.Time) {
 	current.governor, current.mhz = kobo.Processor()
 	current.cpu = kobo.Frequencies()
 	current.version = a.version
-	current.unlockMS = int(a.unlockTook.Milliseconds())
+	current.unlock, current.prepared = a.unlock, a.prepareTook
 	if !a.cfg.Frontlight.Manage {
 		current.light = -1
 	}
