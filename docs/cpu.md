@@ -13,16 +13,16 @@ Freescale i.MX507 (un core Cortex-A8), kernel Kobo.
 | 500 MHz | livello intermedio, letto con `conservative` e `userspace` |
 | 166 MHz | la più bassa mai letta |
 
-L'elenco completo delle frequenze e dei governor non è ancora stato letto dal
-dispositivo. Dalla versione 20261212.1 il Kobo lo pubblica in
-`sensor.kobo_processore`: quando arriva, riportarlo qui. 144 MHz non è mai
-stato letto.
+Governor offerti (`sensor.kobo_processore`): `conservative`, `powersave`,
+`userspace`, `performance`. Il kernel non dichiara l'elenco delle frequenze.
+144 MHz non è mai stato letto.
 
 ## I governor
 
 Il governor è la regola, la frequenza è la velocità che ne risulta.
 
 - `performance`: fisso al massimo.
+- `powersave`: fisso al minimo; è quello usato a schermo bloccato.
 - `conservative`: sale quando c'è lavoro, ma scende solo quando il processore è
   quasi del tutto fermo. Con un minimo di attività resta dov'è arrivato: si è
   visto fermo a 500 MHz per quasi 24 ore con lo schermo bloccato.
@@ -43,13 +43,26 @@ attivo.
 
 ## Tempo di sblocco
 
-- 2,8 s dal tocco alla dashboard (`sensor.kobo_sblocco`), a 1000 MHz.
-- Fino a circa 10 s quando il processore restava a 166 MHz anche in uso.
-- Al tocco non si scarica nulla: stati, grafici e calendario sono già in memoria.
-- Si disegna solo la pagina mostrata; le altre quando si toccano. Caricarle a
-  passi non accorcia quindi lo sblocco.
-- Non ancora misurato: quanto del tempo va nel disegno e quanto
-  nell'aggiornamento completo del pannello e-ink.
+Il Kobo prepara la dashboard mentre è bloccato e la rifà ogni minuto
+(`internal/app/ready.go`): al tocco la mostra, scrive "Dati in aggiornamento"
+e la corregge subito dopo, servendo prima gli eventuali tocchi.
+
+| Versione | Schermata visibile | Dati aggiornati | Disegno di una pagina |
+|---|---|---|---|
+| 20261208.1, senza preparazione | 2,8 s | 2,8 s | circa 2,2 s |
+| 20261212.3, preparata | 0,61 s | circa 2,8 s | 2,18 s |
+| 20261212.5, disegno veloce | 0,62 s | 1,35 s | 0,30 s |
+
+Misure a 1000 MHz, dal tocco. Dei 0,6 s circa 0,1 sono la copia dell'immagine e
+0,5 il pannello. I tocchi valgono 0,25 s dopo che la schermata è comparsa.
+
+Il disegno era lento perché ogni riquadro calcolava la distanza dal bordo per
+tutti i suoi pixel: ora solo per il contorno (`internal/ui/shapes.go`), e le
+aree piene si riempiono direttamente. Sul processore del Kobo i calcoli in
+virgola mobile e `image/draw` sulle immagini grigie costano molto.
+
+Al tocco non si scarica nulla e si disegna solo la pagina mostrata: caricare le
+pagine a passi non accorcia lo sblocco.
 
 ## Aggiornamento dello schermo e-ink
 
@@ -60,14 +73,14 @@ attivo.
 | completo, con lampeggio | GC16 su tutto lo schermo | sblocco, cambio pagina, pulizia periodica |
 
 Lo sblocco usa quello completo e aspetta che il pannello abbia finito
-(`internal/screen/fb_linux.go`). Uno sblocco in DU seguito da una pulizia
-mostrerebbe subito solo bianco e nero, poi lampeggerebbe comunque: finirebbe
-più tardi, e il guadagno percepito dipende da quanto pesa il pannello, che non
-è misurato.
+(`internal/screen/fb_linux.go`), circa 0,5 s. Uno sblocco in DU seguito da una
+pulizia mostrerebbe prima solo bianco e nero e poi lampeggerebbe comunque.
 
 ## Batteria
 
 - Il consumo alle diverse frequenze non è stato misurato.
+- A schermo bloccato, una volta al minuto il processore va al massimo per circa
+  0,3 s per preparare la dashboard.
 - La carica si legge da `sensor.kobo_batteria`; `sensor.kobo_alimentazione`
   dice se è collegato. La tensione che il Glo dichiara non è una tensione vera e
   non viene pubblicata.
