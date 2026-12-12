@@ -16,9 +16,10 @@ func (a *App) savingEntity() string {
 	return a.cfg.Power.SavingWhen
 }
 
-// powerSave lets the processor rest while that entity is "on" and while the lock
-// screen is up, and makes it fast again at once. The device never sleeps and
-// Wi-Fi stays up: only the processor changes pace.
+// powerSave holds the processor at its slowest while the lock screen is up, and
+// makes it fast again at the first touch, whatever the hour. The saving entity
+// only matters without a lock screen. The device never sleeps and Wi-Fi stays
+// up: only the processor changes pace.
 func (a *App) powerSave() {
 	// Without a battery this is not the device.
 	if a.batteryLevel() < 0 {
@@ -26,7 +27,7 @@ func (a *App) powerSave() {
 	}
 	states, _, _ := a.src.Snapshot()
 	a.saving = states[a.savingEntity()].State == "on"
-	rest := a.saving || a.asleep
+	rest := a.asleep || (a.saving && !a.cfg.Power.Standby)
 	if a.resting != nil && *a.resting == rest {
 		return
 	}

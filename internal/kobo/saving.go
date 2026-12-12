@@ -9,14 +9,14 @@ import (
 
 const cpufreq = "/sys/devices/system/cpu/cpu0/cpufreq/"
 
-// governor picks how the processor should scale. Saving: the most frugal
-// governor that still speeds up when there is something to draw. Otherwise a
-// fast one; "userspace" counts as fast because the clock is then set to the
-// maximum, while left alone it stays wherever it happens to be.
+// governor picks how the processor should scale. Saving: one that holds the
+// lowest clock, as "conservative" keeps whatever speed it climbed to while
+// there is even a little to do. Otherwise a fast one. With "userspace" the clock
+// stays wherever it happens to be, so it is then set by hand.
 func governor(available []string, saving bool, original string) string {
 	wanted := []string{"ondemand", "performance", "userspace"}
 	if saving {
-		wanted = []string{"conservative", "ondemand"}
+		wanted = []string{"powersave", "userspace", "conservative", "ondemand"}
 	}
 	for _, g := range wanted {
 		if slices.Contains(available, g) {
@@ -45,8 +45,12 @@ func PowerSave(saving bool) string {
 			done = append(done, "cpu: "+err.Error())
 		} else {
 			done = append(done, "cpu "+g)
-			if g == "userspace" && !saving {
-				if err := write(cpufreq+"scaling_setspeed", read("scaling_max_freq")); err != nil {
+			if g == "userspace" {
+				speed := "scaling_max_freq"
+				if saving {
+					speed = "scaling_min_freq"
+				}
+				if err := write(cpufreq+"scaling_setspeed", read(speed)); err != nil {
 					done = append(done, "clock: "+err.Error())
 				}
 			}
@@ -65,4 +69,32 @@ func Processor() (governor string, mhz int) {
 	}
 	khz, _ := strconv.Atoi(read("scaling_cur_freq"))
 	return read("scaling_governor"), khz / 1000
+}
+
+// Frequencies lists, without changing anything, the clocks in MHz and the
+// governors the kernel offers; empty if it does not tell.
+func Frequencies() string {
+	read := func(name string) []string {
+		b, _ := os.ReadFile(cpufreq + name)
+		return strings.Fields(string(b))
+	}
+	return describe(read("scaling_available_frequencies"), read("scaling_available_governors"))
+}
+
+// describe turns the kernel's lists, clocks in kHz, into one line.
+func describe(khz, governors []string) string {
+	var mhz []string
+	for _, f := range khz {
+		if n, err := strconv.Atoi(f); err == nil {
+			mhz = append(mhz, strconv.Itoa(n/1000))
+		}
+	}
+	var parts []string
+	if len(mhz) > 0 {
+		parts = append(parts, strings.Join(mhz, " ")+" MHz")
+	}
+	if len(governors) > 0 {
+		parts = append(parts, strings.Join(governors, " "))
+	}
+	return strings.Join(parts, "; ")
 }

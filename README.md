@@ -82,10 +82,11 @@ nome; un nome come `onda@0.12.jpg` sceglie cosa tenere nel ritaglio; PNG o
 JPEG, meglio orizzontale e contrastata) con la temperatura interna e quella
 esterna.
 
-Sulla schermata di blocco il processore rallenta e torna veloce al primo tocco,
-prima di disegnare. L'altro risparmio, sempre del processore, comandato da un'entità di Home
-Assistant: finché è `on` rallenta, appena torna `off` è di nuovo pronto. Si
-indica nella dashboard, dall'editor YAML, in cima:
+Sulla schermata di blocco il processore resta fisso alla frequenza minima e torna
+al massimo al primo tocco, prima di disegnare, a qualsiasi ora. Senza schermata
+di blocco (`standby = false`) il risparmio si comanda con un'entità di Home
+Assistant: finché è `on` il processore rallenta. Si indica nella dashboard,
+dall'editor YAML, in cima:
 
 ```yaml
 kobo_saving_when: input_boolean.kobo_risparmio

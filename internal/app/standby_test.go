@@ -51,7 +51,12 @@ func TestProcessorRestsWhenAskedOrLocked(t *testing.T) {
 	state("on")            // asked to rest
 	a.userWake(time.Now()) // a touch does not override that
 	state("unavailable")   // fast
-	if want := []bool{false, true, false, true, false}; !slices.Equal(applied, want) {
+	a.cfg.Power.Standby = true
+	state("on") // with a lock screen, only that one rests
+	a.asleep = true
+	state("on")
+	a.userWake(time.Now()) // a touch is full speed, even while asked to rest
+	if want := []bool{false, true, false, true, false, true, false}; !slices.Equal(applied, want) {
 		t.Fatalf("applied %v", applied)
 	}
 }
