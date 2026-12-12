@@ -31,10 +31,17 @@ const (
 	deviceName = "Kobo"
 	deviceID   = "kobodash"
 	stateTopic = deviceID + "/state"
-	// UpdateButton is pressed in Home Assistant to install a new version at
-	// once. Its state is the time of the last press, which is all the device
-	// needs: it does not listen to the broker.
-	UpdateButton = "button.kobo_aggiorna"
+	// UpdateEntity is how Home Assistant offers a new version, as it does for
+	// its own updates.
+	UpdateEntity = "update.kobo_aggiornamento"
+	// UpdateRequest changes when "Install" is chosen there. The device does not
+	// listen to the broker: Home Assistant turns the request into the state of
+	// this sensor, which the device sees as any other.
+	UpdateRequest = "sensor.kobo_richiesta_aggiornamento"
+	installTopic  = deviceID + "/aggiornamento/installa"
+	versionTopic  = deviceID + "/aggiornamento"
+	// The update button of earlier versions, to be removed.
+	oldButtonConfig = "homeassistant/button/" + deviceID + "/aggiorna/config"
 	// Without news for this long, in seconds, the sensors become unavailable.
 	expireAfter = 900
 )
@@ -88,7 +95,7 @@ func (c *Client) Report(sensors []Sensor) error {
 
 func (c *Client) reportStates(sensors []Sensor) error {
 	for _, s := range sensors {
-		if isButton(s) { // a button needs MQTT
+		if s.Entity == UpdateEntity || s.Entity == UpdateRequest { // they need MQTT
 			continue
 		}
 		status, _, err := c.request(http.MethodPost, "/api/states/"+s.Entity, s)
@@ -107,8 +114,12 @@ func (c *Client) publish(topic string, payload any, retain bool) error {
 	if err != nil {
 		return err
 	}
+	return c.publishText(topic, string(b), retain)
+}
+
+func (c *Client) publishText(topic, payload string, retain bool) error {
 	status, _, err := c.request(http.MethodPost, "/api/services/mqtt/publish",
-		map[string]any{"topic": topic, "payload": string(b), "retain": retain})
+		map[string]any{"topic": topic, "payload": payload, "retain": retain})
 	switch {
 	case err != nil:
 		return err
@@ -120,9 +131,11 @@ func (c *Client) publish(topic string, payload any, retain bool) error {
 	return nil
 }
 
-func isButton(s Sensor) bool { return strings.HasPrefix(s.Entity, "button.") }
+// ownTopic tells the entities that do not take their value from the message
+// shared by the sensors.
+func ownTopic(s Sensor) bool { return s.Entity == UpdateEntity || s.Entity == UpdateRequest }
 
-// discovery describes a sensor or a button to Home Assistant.
+// discovery describes an entity to Home Assistant.
 func discovery(s Sensor) (topic string, payload map[string]any) {
 	domain, object, _ := strings.Cut(s.Entity, ".")
 	key := strings.TrimPrefix(object, "kobo_")
@@ -145,17 +158,23 @@ func discovery(s Sensor) (topic string, payload map[string]any) {
 	if s.Software != "" {
 		payload["device"].(map[string]any)["sw_version"] = s.Software
 	}
-	if domain == "button" { // it has no value, and nobody needs its messages
-		delete(payload, "state_topic")
+	switch s.Entity {
+	case UpdateEntity:
 		delete(payload, "value_template")
 		delete(payload, "expire_after")
-		payload["command_topic"] = deviceID + "/" + key + "/press"
+		payload["state_topic"] = versionTopic
+		payload["command_topic"] = installTopic
+		payload["payload_install"] = "installa"
+	case UpdateRequest:
+		delete(payload, "expire_after")
+		payload["state_topic"] = installTopic
+		payload["value_template"] = "{{ now().isoformat() }}"
 	}
 	if domain == "binary_sensor" {
 		payload["payload_on"], payload["payload_off"] = "on", "off"
 	}
 	for k, v := range s.Attr {
-		if k != "friendly_name" {
+		if k != "friendly_name" && k != "release_url" {
 			payload[k] = v
 		}
 	}
@@ -186,7 +205,7 @@ func (c *Client) reportMQTT(sensors []Sensor) error {
 		if c.announced[s.Entity] {
 			continue
 		}
-		if !isButton(s) {
+		if !ownTopic(s) {
 			if err := c.forget(s); err != nil {
 				return err
 			}
@@ -200,12 +219,32 @@ func (c *Client) reportMQTT(sensors []Sensor) error {
 		}
 		c.announced[s.Entity], added = true, true
 	}
+	if !c.announced[oldButtonConfig] {
+		// An empty retained message removes what was described there.
+		if err := c.publishText(oldButtonConfig, "", true); err != nil {
+			return err
+		}
+		if c.announced == nil {
+			c.announced = map[string]bool{}
+		}
+		c.announced[oldButtonConfig] = true
+	}
 	if added {
 		time.Sleep(discoveryPause)
 	}
 	state := map[string]string{}
 	for _, s := range sensors {
-		if isButton(s) {
+		if s.Entity == UpdateEntity {
+			// State is the latest version, Software the running one.
+			version := map[string]string{"installed_version": s.Software, "latest_version": s.State}
+			if page, _ := s.Attr["release_url"].(string); page != "" {
+				version["release_url"] = page
+			}
+			if err := c.publish(versionTopic, version, true); err != nil {
+				return err
+			}
+		}
+		if ownTopic(s) {
 			continue
 		}
 		_, object, _ := strings.Cut(s.Entity, ".")

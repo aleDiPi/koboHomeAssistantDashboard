@@ -8,13 +8,13 @@ import (
 	"github.com/aleDiPi/koboHomeAssistantDashboard/internal/ui"
 )
 
-func TestUpdateButtonForcesAnInstall(t *testing.T) {
+func TestInstallFromHomeAssistantForcesIt(t *testing.T) {
 	a, src, _ := testApp(ui.Home)
 	a.SetUpdater(&fakeUpdater{}, time.Hour, false)
 	now := time.Now()
 	a.nextCheck, a.available = now.Add(time.Hour), 2
 	press := func(state string) bool {
-		src.states[ha.UpdateButton] = ha.State{State: state}
+		src.states[ha.UpdateRequest] = ha.State{State: state}
 		a.remoteUpdate(now)
 		return a.forced(now)
 	}

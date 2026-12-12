@@ -7,18 +7,18 @@ import (
 	"github.com/aleDiPi/koboHomeAssistantDashboard/internal/ha"
 )
 
-// How long a press of the update button in Home Assistant stays wanted, so that
+// How long an "Install" chosen in Home Assistant stays wanted, so that
 // a download that failed does not restart the dashboard much later.
 const forcedFor = 5 * time.Minute
 
-// remoteUpdate looks for a new version at once when the update button has been
-// pressed in Home Assistant.
+// remoteUpdate looks for a new version at once when "Install" has been chosen
+// in Home Assistant.
 func (a *App) remoteUpdate(now time.Time) {
 	if a.updater == nil {
 		return
 	}
 	states, _, _ := a.src.Snapshot()
-	state, known := states[ha.UpdateButton]
+	state, known := states[ha.UpdateRequest]
 	if !known || state.State == "unavailable" {
 		return
 	}
@@ -35,7 +35,7 @@ func (a *App) remoteUpdate(now time.Time) {
 		return
 	}
 	a.lastPress = &pressed
-	log.Print("update button pressed in Home Assistant")
+	log.Print("install chosen in Home Assistant")
 	a.forcedUntil, a.nextCheck = now.Add(forcedFor), time.Time{}
 }
 

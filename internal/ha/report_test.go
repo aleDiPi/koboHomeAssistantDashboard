@@ -46,9 +46,10 @@ func TestReportCreatesAnMQTTDevice(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Old state removed and discovery sent once, then only values.
+	// Old state removed, discovery sent and the old button dropped once, then
+	// only values.
 	want := []string{"GET /api/states/", "DELETE /api/states/", "POST /api/services/mqtt/publish",
-		"POST /api/services/mqtt/publish", "POST /api/services/mqtt/publish"}
+		"POST /api/services/mqtt/publish", "POST /api/services/mqtt/publish", "POST /api/services/mqtt/publish"}
 	if len(*seen) != len(want) {
 		t.Fatalf("%q", *seen)
 	}
@@ -69,8 +70,11 @@ func TestReportCreatesAnMQTTDevice(t *testing.T) {
 		!strings.Contains(sent.Payload, `"default_entity_id":"sensor.kobo_batteria"`) {
 		t.Errorf("discovery %+v %v", sent, err)
 	}
-	if !strings.Contains((*seen)[3], `{\"batteria\":\"80\"}`) {
-		t.Errorf("state %s", (*seen)[3])
+	if !strings.Contains((*seen)[3], `"payload":""`) || !strings.Contains((*seen)[3], "button/kobodash/aggiorna") {
+		t.Errorf("old button %s", (*seen)[3])
+	}
+	if !strings.Contains((*seen)[4], `{\"batteria\":\"80\"}`) {
+		t.Errorf("state %s", (*seen)[4])
 	}
 }
 

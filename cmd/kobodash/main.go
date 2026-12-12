@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata" // the Kobo has no timezone database
@@ -129,6 +130,9 @@ func run() error {
 			log.Printf("updates off: %v", err)
 		} else {
 			dashboard.SetUpdater(updater, cfg.Update.CheckEvery, cfg.Update.Auto)
+			if repo, ok := strings.CutSuffix(strings.TrimRight(cfg.Update.URL, "/"), "/releases/latest/download"); ok {
+				dashboard.SetReleasePages(repo + "/releases/tag/v")
+			}
 		}
 	}
 	err = dashboard.Run(ctx, taps)

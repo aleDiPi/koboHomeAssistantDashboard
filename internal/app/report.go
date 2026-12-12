@@ -7,6 +7,7 @@ import (
 
 	"github.com/aleDiPi/koboHomeAssistantDashboard/internal/ha"
 	"github.com/aleDiPi/koboHomeAssistantDashboard/internal/kobo"
+	"github.com/aleDiPi/koboHomeAssistantDashboard/internal/update"
 )
 
 const (
@@ -28,6 +29,7 @@ type deviceState struct {
 	version  string
 	unlock   unlockTimes // zero until the screen has been unlocked once
 	prepared time.Duration
+	latest   string // newest version known, empty when updates are off
 }
 
 // due decides whether to publish now: on every change and once a minute. On
@@ -136,14 +138,28 @@ func (a *App) report(now time.Time) {
 	if !a.cfg.Frontlight.Manage {
 		current.light = -1
 	}
+	if a.updater != nil {
+		current.latest = a.version
+		if a.available > 0 {
+			current.latest = update.Name(a.available)
+		}
+	}
 	if !due(now, a.reported, current, a.sent) {
 		return
 	}
 	a.reported, a.sent = now, current
 	out := sensors(current)
-	if a.updater != nil {
-		out = append(out, ha.Sensor{Entity: ha.UpdateButton, Software: current.version,
-			Attr: map[string]any{"friendly_name": "Kobo aggiorna", "icon": "mdi:update"}})
+	if current.latest != "" {
+		page := ""
+		if a.releasePages != "" {
+			page = a.releasePages + current.latest
+		}
+		out = append(out,
+			ha.Sensor{Entity: ha.UpdateEntity, State: current.latest, Software: current.version,
+				Attr: map[string]any{"friendly_name": "Kobo aggiornamento", "release_url": page}},
+			ha.Sensor{Entity: ha.UpdateRequest, Software: current.version,
+				Attr: map[string]any{"friendly_name": "Kobo richiesta aggiornamento",
+					"device_class": "timestamp", "entity_category": "diagnostic"}})
 	}
 	go func() {
 		if err := a.src.Report(out); err != nil {

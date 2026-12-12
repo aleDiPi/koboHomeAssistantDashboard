@@ -303,7 +303,7 @@ func (c *Client) session(ctx context.Context) error {
 	}
 	layout := c.Layout()
 	graphed, calendars := layout.Graphed(), layout.CalendarIDs()
-	subID, err := c.send(map[string]any{"type": "subscribe_entities", "entity_ids": append(c.cfg.Watched(layout), UpdateButton)})
+	subID, err := c.send(map[string]any{"type": "subscribe_entities", "entity_ids": append(c.cfg.Watched(layout), UpdateRequest)})
 	if err != nil {
 		return err
 	}

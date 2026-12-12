@@ -96,6 +96,7 @@ type App struct {
 	updateFailed     bool
 	lastPress        *string   // of the update button, nil until seen
 	forcedUntil      time.Time // a version found before this is installed at once
+	releasePages     string    // address of a release's page, without its version
 	confirmedVersion bool
 	restart          bool
 	picture          *image.Gray // of the standby screen, nil if none
@@ -114,6 +115,10 @@ func New(cfg config.Config, src Source, disp screen.Display, loc *time.Location)
 
 // SetVersion tells which program is running, to be published with the sensors.
 func (a *App) SetVersion(v string) { a.version = v }
+
+// SetReleasePages tells where releases are described: the address of one is
+// this followed by its version.
+func (a *App) SetReleasePages(prefix string) { a.releasePages = prefix }
 
 // SetButton makes presses of the power button open the lock screen.
 func (a *App) SetButton(button <-chan struct{}) { a.buttons = button }
@@ -264,8 +269,10 @@ func (a *App) model() ui.Model {
 		Layout: a.src.Layout(), States: states,
 		Config: a.cfg.Screensaver, Picture: a.picture, Connected: connected,
 		Now: a.now(), View: a.view, Page: a.page, Pending: map[string]float64{},
-		Armed:       a.armed,
-		UpdateReady: a.updateReady, UpdateFailed: a.updateFailed,
+		Armed: a.armed,
+		// A version that installs by itself needs no button: Home Assistant
+		// shows it, and can install it sooner.
+		UpdateReady: a.updateReady && !a.autoUpdate, UpdateFailed: a.updateFailed,
 
 		History: a.src.History(), Battery: a.battery, Events: a.src.Events(),
 	}

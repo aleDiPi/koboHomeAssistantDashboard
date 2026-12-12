@@ -103,9 +103,11 @@ cambiato.
 
 ## Sensori in Home Assistant
 
-Con MQTT e gli aggiornamenti attivi il dispositivo ha anche il pulsante
-`button.kobo_aggiorna`: cerca una nuova versione e la installa subito, anche a
-schermo in uso. Se non ce n'è una, non succede nulla.
+Con MQTT e gli aggiornamenti attivi Home Assistant mostra le nuove versioni tra
+gli aggiornamenti, in Impostazioni (`update.kobo_aggiornamento`): "Installa" la
+installa subito, anche a schermo in uso. Con `auto = true` il Kobo la installa
+comunque da solo quando è bloccato, e sullo schermo non compare il tasto
+"Aggiorna".
 
 Con `report = true` il Kobo pubblica batteria, alimentazione, modalità (attivo,
 blocco, risparmio), luce dello schermo e, se il dispositivo la fornisce, la
