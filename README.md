@@ -99,6 +99,10 @@ dopo cui compare la schermata di blocco.
 
 ## Sensori in Home Assistant
 
+Con MQTT e gli aggiornamenti attivi il dispositivo ha anche il pulsante
+`button.kobo_aggiorna`: cerca una nuova versione e la installa subito, anche a
+schermo in uso. Se non ce n'è una, non succede nulla.
+
 Con `report = true` il Kobo pubblica batteria, alimentazione, modalità (attivo,
 blocco, risparmio), luce dello schermo e, se il dispositivo la fornisce, la
 tensione. Pubblica anche, in sola lettura, il governor del processore e la

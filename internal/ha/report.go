@@ -31,6 +31,10 @@ const (
 	deviceName = "Kobo"
 	deviceID   = "kobodash"
 	stateTopic = deviceID + "/state"
+	// UpdateButton is pressed in Home Assistant to install a new version at
+	// once. Its state is the time of the last press, which is all the device
+	// needs: it does not listen to the broker.
+	UpdateButton = "button.kobo_aggiorna"
 	// Without news for this long, in seconds, the sensors become unavailable.
 	expireAfter = 900
 )
@@ -84,6 +88,9 @@ func (c *Client) Report(sensors []Sensor) error {
 
 func (c *Client) reportStates(sensors []Sensor) error {
 	for _, s := range sensors {
+		if isButton(s) { // a button needs MQTT
+			continue
+		}
 		status, _, err := c.request(http.MethodPost, "/api/states/"+s.Entity, s)
 		if err != nil {
 			return err
@@ -113,7 +120,9 @@ func (c *Client) publish(topic string, payload any, retain bool) error {
 	return nil
 }
 
-// discovery describes a sensor to Home Assistant.
+func isButton(s Sensor) bool { return strings.HasPrefix(s.Entity, "button.") }
+
+// discovery describes a sensor or a button to Home Assistant.
 func discovery(s Sensor) (topic string, payload map[string]any) {
 	domain, object, _ := strings.Cut(s.Entity, ".")
 	key := strings.TrimPrefix(object, "kobo_")
@@ -135,6 +144,12 @@ func discovery(s Sensor) (topic string, payload map[string]any) {
 	}
 	if s.Software != "" {
 		payload["device"].(map[string]any)["sw_version"] = s.Software
+	}
+	if domain == "button" { // it has no value, and nobody needs its messages
+		delete(payload, "state_topic")
+		delete(payload, "value_template")
+		delete(payload, "expire_after")
+		payload["command_topic"] = deviceID + "/" + key + "/press"
 	}
 	if domain == "binary_sensor" {
 		payload["payload_on"], payload["payload_off"] = "on", "off"
@@ -171,8 +186,10 @@ func (c *Client) reportMQTT(sensors []Sensor) error {
 		if c.announced[s.Entity] {
 			continue
 		}
-		if err := c.forget(s); err != nil {
-			return err
+		if !isButton(s) {
+			if err := c.forget(s); err != nil {
+				return err
+			}
 		}
 		topic, payload := discovery(s)
 		if err := c.publish(topic, payload, true); err != nil {
@@ -188,6 +205,9 @@ func (c *Client) reportMQTT(sensors []Sensor) error {
 	}
 	state := map[string]string{}
 	for _, s := range sensors {
+		if isButton(s) {
+			continue
+		}
 		_, object, _ := strings.Cut(s.Entity, ".")
 		state[strings.TrimPrefix(object, "kobo_")] = s.State
 	}

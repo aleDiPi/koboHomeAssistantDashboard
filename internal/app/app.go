@@ -90,6 +90,8 @@ type App struct {
 	version          string
 	updateReady      bool
 	updateFailed     bool
+	lastPress        *string   // of the update button, nil until seen
+	forcedUntil      time.Time // a version found before this is installed at once
 	confirmedVersion bool
 	restart          bool
 	picture          *image.Gray // of the standby screen, nil if none
@@ -144,11 +146,19 @@ func (a *App) Run(ctx context.Context, taps <-chan image.Point) error {
 			schedule(settleDelay)
 			a.updateLight(time.Now())
 			a.powerSave()
+			a.remoteUpdate(time.Now())
 		case <-redraw.C:
 			redrawAt = time.Time{}
 			a.render(false)
 		case version := <-a.found:
 			a.available = version
+			if a.forced(time.Now()) {
+				a.forcedUntil = time.Time{}
+				if a.install() {
+					return ErrRestart
+				}
+				a.render(true)
+			}
 			if newer := version > 0; newer != a.updateReady {
 				a.updateReady = newer
 				schedule(0)

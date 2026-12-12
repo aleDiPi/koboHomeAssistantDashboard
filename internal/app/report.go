@@ -124,8 +124,13 @@ func (a *App) report(now time.Time) {
 		return
 	}
 	a.reported, a.sent = now, current
+	out := sensors(current)
+	if a.updater != nil {
+		out = append(out, ha.Sensor{Entity: ha.UpdateButton, Software: current.version,
+			Attr: map[string]any{"friendly_name": "Kobo aggiorna", "icon": "mdi:update"}})
+	}
 	go func() {
-		if err := a.src.Report(sensors(current)); err != nil {
+		if err := a.src.Report(out); err != nil {
 			log.Printf("report: %v", err)
 		}
 	}()
