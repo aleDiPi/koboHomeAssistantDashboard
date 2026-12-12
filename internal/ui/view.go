@@ -80,6 +80,7 @@ type Model struct {
 }
 
 type Frame struct {
+	Status  image.Rectangle // where notices go, in the header
 	Image   *image.Gray
 	Regions []Region
 	View    View
@@ -367,6 +368,7 @@ func drawHeader(f *Frame, m Model, w int) {
 	}
 
 	status := image.Rect(date.Max.X+14, 0, edge, headerHeight)
+	f.Status = status
 	if status.Empty() {
 		return
 	}
@@ -698,4 +700,19 @@ func Invert(img *image.Gray, r Region) {
 			}
 		}
 	}
+}
+
+// MarkUpdating says in the header that what is shown is about to be refreshed.
+func MarkUpdating(f Frame) {
+	const label = "Dati in aggiornamento"
+	font := face(true, 19)
+	width := measure(font, label) + 28
+	if f.Status.Dx() < width {
+		return
+	}
+	fill(f.Image, f.Status, white)
+	x := f.Status.Min.X + (f.Status.Dx()-width)/2
+	box := image.Rect(x, 16, x+width, headerHeight-14)
+	card(f.Image, box, float64(box.Dy())/2, 0, black, black)
+	text(f.Image, font, label, box.Inset(6), headerHeight/2-1, center, white)
 }

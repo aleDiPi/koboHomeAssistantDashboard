@@ -100,6 +100,8 @@ dopo cui compare la schermata di blocco.
 Mentre è bloccato, il Kobo prepara la dashboard (e la rifà ogni minuto, per
 l'orologio): al tocco la mostra subito e poi aggiorna ciò che nel frattempo è
 cambiato.
+Nel frattempo in alto c'è scritto "Dati in aggiornamento", e i tocchi valgono
+già.
 
 ## Sensori in Home Assistant
 

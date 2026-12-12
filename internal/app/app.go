@@ -73,6 +73,7 @@ type App struct {
 	unlock              unlockTimes
 	ready               *readyFrame // the dashboard drawn ahead, while locked
 	prepareTook         time.Duration
+	unlocking           time.Time // the touch whose dashboard is not up to date yet
 	rendered            time.Time
 	asleep              bool // showing the lock screen
 	buttons             <-chan struct{}
@@ -177,7 +178,9 @@ func (a *App) Run(ctx context.Context, taps <-chan image.Point) error {
 			locked := a.asleep
 			a.userWake(time.Now())
 			if locked {
-				a.open()
+				if a.open() {
+					schedule(fixDelay)
+				}
 				continue
 			}
 			// A flash answers the press even if nothing else changed.
@@ -196,7 +199,9 @@ func (a *App) Run(ctx context.Context, taps <-chan image.Point) error {
 			log.Printf("tap %v", p)
 			if locked {
 				// The first touch only opens the dashboard.
-				a.open()
+				if a.open() {
+					schedule(fixDelay)
+				}
 				continue
 			}
 			exit, delay := a.tap(p)
@@ -296,6 +301,14 @@ func (a *App) model() ui.Model {
 
 // render draws the current model and refreshes only the areas that changed.
 func (a *App) render(flash bool) {
+	// The first drawing after unlocking brings the screen up to date.
+	if since := a.unlocking; !since.IsZero() {
+		a.unlocking = time.Time{}
+		defer func() {
+			a.unlock.fix = time.Since(since)
+			log.Printf("up to date %v after the touch", a.unlock.fix.Round(10*time.Millisecond))
+		}()
+	}
 	w, h := a.disp.Size()
 	start := time.Now()
 	old := a.frame

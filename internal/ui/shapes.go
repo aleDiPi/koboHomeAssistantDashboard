@@ -60,12 +60,49 @@ func outline(d sdf, width float64) sdf {
 	return func(x, y float64) float64 { return math.Abs(d(x, y)+width/2) - width/2 }
 }
 
-// card draws a rounded box with a border.
+// card draws a rounded box with a border. Only the rim needs the distance
+// function: the inside is flat, and filling it directly is many times quicker.
 func card(img *image.Gray, r image.Rectangle, radius, width float64, bg, edge uint8) {
 	d := roundRect(r, radius)
-	paint(img, r, d, bg)
-	if width > 0 {
-		paint(img, r, outline(d, width), edge)
+	rim := int(math.Ceil(width)) + 1
+	corner := max(int(math.Ceil(radius))+1, rim)
+	// The inside is a cross: a tall and a wide rectangle that miss the corners.
+	tall := image.Rect(r.Min.X+corner, r.Min.Y+rim, r.Max.X-corner, r.Max.Y-rim)
+	wide := image.Rect(r.Min.X+rim, r.Min.Y+corner, r.Max.X-rim, r.Max.Y-corner)
+	// image.Rect swaps reversed bounds: a box too small has no inside.
+	if r.Dx() <= 2*corner || r.Dy() <= 2*rim {
+		tall = image.Rectangle{}
+	}
+	if r.Dx() <= 2*rim || r.Dy() <= 2*corner {
+		wide = image.Rectangle{}
+	}
+	fill(img, tall, bg)
+	fill(img, wide, bg)
+	area := r.Intersect(img.Rect)
+	border := outline(d, width)
+	for y := area.Min.Y; y < area.Max.Y; y++ {
+		var done image.Rectangle // the part of this row that is inside
+		if y >= wide.Min.Y && y < wide.Max.Y {
+			done = wide
+		} else if y >= tall.Min.Y && y < tall.Max.Y {
+			done = tall
+		}
+		rest := func(x0, x1 int) {
+			row := image.Rect(x0, y, x1, y+1)
+			if x0 >= x1 {
+				return
+			}
+			paint(img, row, d, bg)
+			if width > 0 {
+				paint(img, row, border, edge)
+			}
+		}
+		if done.Empty() {
+			rest(area.Min.X, area.Max.X)
+			continue
+		}
+		rest(area.Min.X, min(done.Min.X, area.Max.X))
+		rest(max(done.Max.X, area.Min.X), area.Max.X)
 	}
 }
 

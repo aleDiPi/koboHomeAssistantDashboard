@@ -27,7 +27,7 @@ type unlockTimes struct {
 	draw   time.Duration // drawing it, 0 if it had been drawn ahead
 	screen time.Duration // putting it on the panel, copy included
 	copy   time.Duration // of which copying into the framebuffer
-	fix    time.Duration // then updating what had changed meanwhile
+	fix    time.Duration // from the touch to the dashboard brought up to date
 }
 
 // prepare draws the dashboard ahead.
@@ -53,37 +53,40 @@ func (a *App) prepareAgain() {
 	}
 }
 
-// open shows the dashboard after the touch (or button) that unlocked it.
-func (a *App) open() {
+// Touches queued while the drawn-ahead dashboard was appearing are dropped, as
+// they were aimed at the lock screen. It takes little to read them all.
+const (
+	deafAfterOpen = 250 * time.Millisecond
+	// Then what changed is brought up to date, after serving any touch.
+	fixDelay = 300 * time.Millisecond
+)
+
+// open shows the dashboard after the touch (or button) that unlocked it. It
+// reports whether what is shown still has to be brought up to date.
+func (a *App) open() (stale bool) {
 	ready := a.ready
 	a.ready = nil
-	var t unlockTimes
+	a.unlock = unlockTimes{}
 	if ready == nil || ready.view != a.view || ready.page != a.page || time.Since(ready.at) > readyFor {
 		a.render(true)
-		t.total = time.Since(a.lastTouch)
-		t.draw, t.screen = a.drawTook, a.panelTook
-		t.copy = a.copyTime()
+		a.unlock = unlockTimes{total: time.Since(a.lastTouch), draw: a.drawTook, screen: a.panelTook, copy: a.copyTime()}
 	} else {
 		a.frame = ready.frame
 		if ready.frame.View >= 0 {
 			a.view, a.page = ready.frame.View, ready.frame.Page
 		}
+		ui.MarkUpdating(a.frame)
 		a.lastFlash, a.partials = time.Now(), 0
 		start := time.Now()
 		a.show(a.frame.Image.Rect, screen.Flash)
-		t.total, t.screen = time.Since(a.lastTouch), time.Since(start)
-		t.copy = a.copyTime()
-		// What changed since it was drawn.
-		start = time.Now()
-		a.render(false)
-		t.fix = time.Since(start)
-		// Touches made until now were aimed at a screen still changing.
-		a.deafUntil = time.Now().Add(deafAfterFlash)
+		a.unlock = unlockTimes{total: time.Since(a.lastTouch), screen: time.Since(start), copy: a.copyTime()}
+		a.deafUntil = time.Now().Add(deafAfterOpen)
+		a.unlocking, stale = a.lastTouch, true
 	}
-	a.unlock = t
 	ms := func(d time.Duration) time.Duration { return d.Round(10 * time.Millisecond) }
-	log.Printf("unlocked in %v (drawing %v, screen %v of which copy %v, then changes %v)",
-		ms(t.total), ms(t.draw), ms(t.screen), ms(t.copy), ms(t.fix))
+	log.Printf("unlocked in %v (drawing %v, screen %v of which copy %v)",
+		ms(a.unlock.total), ms(a.unlock.draw), ms(a.unlock.screen), ms(a.unlock.copy))
+	return stale
 }
 
 // copyTime is how long the last refresh took to copy the image, if the screen

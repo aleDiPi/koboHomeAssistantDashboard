@@ -25,7 +25,10 @@ func TestDashboardIsDrawnWhileLocked(t *testing.T) {
 
 	a.userWake(now)
 	disp.log = nil
-	a.open()
+	if !a.open() || len(disp.log) != 1 {
+		t.Fatalf("shown %v", disp.log)
+	}
+	a.render(false) // later, after any touch
 	if len(disp.log) < 2 || disp.log[0].mode != screen.Flash {
 		t.Fatalf("shown %v", disp.log)
 	}
@@ -34,7 +37,7 @@ func TestDashboardIsDrawnWhileLocked(t *testing.T) {
 			t.Fatalf("the change redrew %v", disp.log)
 		}
 	}
-	if a.unlock.draw != 0 || a.ready != nil || !a.deafUntil.After(now) {
+	if a.unlock.draw != 0 || a.unlock.fix == 0 || a.ready != nil || !a.deafUntil.After(now) {
 		t.Fatalf("draw %v, deaf until %v", a.unlock.draw, a.deafUntil)
 	}
 }

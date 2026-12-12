@@ -93,7 +93,7 @@ func sensors(s deviceState) []ha.Sensor {
 		{"sblocco_disegno", "Kobo sblocco disegno", s.unlock.draw},
 		{"sblocco_schermo", "Kobo sblocco schermo", s.unlock.screen},
 		{"sblocco_copia", "Kobo sblocco copia", s.unlock.copy},
-		{"sblocco_modifiche", "Kobo sblocco modifiche", s.unlock.fix},
+		{"sblocco_modifiche", "Kobo sblocco dati aggiornati", s.unlock.fix},
 		{"preparazione", "Kobo preparazione schermata", s.prepared},
 	} {
 		// The preparation is known from the first lock, the rest from the

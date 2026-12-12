@@ -3,7 +3,6 @@ package ui
 import (
 	"image"
 	"image/color"
-	"image/draw"
 	"strings"
 
 	"golang.org/x/image/font"
@@ -58,8 +57,20 @@ func face(isBold bool, size int) font.Face {
 	return f
 }
 
+// fill paints a rectangle flat. image/draw has no quick way for gray images,
+// and the processor of the Kobo feels it.
 func fill(img *image.Gray, r image.Rectangle, g uint8) {
-	draw.Draw(img, r, image.NewUniform(color.Gray{Y: g}), image.Point{}, draw.Src)
+	r = r.Intersect(img.Rect)
+	if r.Empty() {
+		return
+	}
+	first := img.Pix[img.PixOffset(r.Min.X, r.Min.Y):][:r.Dx()]
+	for i := range first {
+		first[i] = g
+	}
+	for y := r.Min.Y + 1; y < r.Max.Y; y++ {
+		copy(img.Pix[img.PixOffset(r.Min.X, y):], first)
+	}
 }
 
 type align int
