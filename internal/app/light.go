@@ -2,6 +2,7 @@ package app
 
 import (
 	"log"
+	"slices"
 	"time"
 
 	"github.com/aleDiPi/koboHomeAssistantDashboard/internal/config"
@@ -35,7 +36,13 @@ func (a *App) updateLight(now time.Time) {
 	if !connected {
 		return // keep the current level while Home Assistant is unreachable
 	}
-	level := lightLevel(a.cfg.Frontlight, states, now.Sub(a.lastTouch))
+	rules := a.cfg.Frontlight
+	// While asked to rest (at night, or with nobody home) there is no faint
+	// light either: only a touch lights the screen.
+	if id := a.savingEntity(); id != "" {
+		rules.NightWhenOff = append(slices.Clone(rules.NightWhenOff), id)
+	}
+	level := lightLevel(rules, states, now.Sub(a.lastTouch))
 	if level == a.light {
 		return
 	}

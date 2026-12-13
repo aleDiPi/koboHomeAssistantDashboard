@@ -128,7 +128,8 @@ caricare il Kobo con una presa comandata.
 
 Sezione `[frontlight]` di `dashboard.ini`: spenta di giorno; dopo il tramonto al
 minimo se le luci indicate sono spente, più forte per qualche secondo dopo un
-tocco.
+tocco. Mentre l'entità del risparmio (`saving_when`) è `on` la luce
+al minimo resta spenta e si accende solo al tocco.
 
 ## Aggiornamenti via Wi-Fi
 
