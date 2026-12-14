@@ -23,7 +23,9 @@ type llCard struct {
 	Name   any    `json:"name"`
 	Icon   string `json:"icon"`
 	// Our own key: the countdown of a script, in minutes or as an entity.
-	Timer    any               `json:"kobo_timer"`
+	Timer any `json:"kobo_timer"`
+	// Our own key: a humidity to show beside a sensor.
+	Humidity string            `json:"kobo_humidity"`
 	Entities []json.RawMessage `json:"entities"`
 	Cards    []llCard          `json:"cards"`
 	Card     *llCard           `json:"card"` // conditional cards
@@ -59,13 +61,13 @@ func reference(raw json.RawMessage) (config.Item, bool) {
 		return config.Item{}, false
 	}
 	name, _ := c.Name.(string)
-	return config.Item{Entity: c.Entity, Name: name, Icon: c.Icon, Timer: timer(c.Timer)}, strings.Contains(c.Entity, ".")
+	return config.Item{Entity: c.Entity, Name: name, Icon: c.Icon, Timer: timer(c.Timer), Humidity: c.Humidity}, strings.Contains(c.Entity, ".")
 }
 
 func (c llCard) items(out []config.Item) []config.Item {
 	name, _ := c.Name.(string)
 	if strings.Contains(c.Entity, ".") {
-		out = append(out, config.Item{Entity: c.Entity, Name: name, Icon: c.Icon, Timer: timer(c.Timer)})
+		out = append(out, config.Item{Entity: c.Entity, Name: name, Icon: c.Icon, Timer: timer(c.Timer), Humidity: c.Humidity})
 	}
 	for _, raw := range c.Entities {
 		if it, ok := reference(raw); ok {

@@ -1,8 +1,11 @@
 package ha
 
 import (
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/aleDiPi/koboHomeAssistantDashboard/internal/config"
 )
 
 func TestParseDashboard(t *testing.T) {
@@ -56,5 +59,19 @@ func TestDashboardSettings(t *testing.T) {
 		if err != nil || l.LockAfter != want || l.SavingWhen != "input_boolean.x" {
 			t.Errorf("%s: %v %q %v", raw, l.LockAfter, l.SavingWhen, err)
 		}
+	}
+}
+
+func TestSensorWithHumidity(t *testing.T) {
+	l, err := parseDashboard([]byte(`{"views":[{"cards":[
+	 {"type":"sensor","entity":"sensor.t","kobo_humidity":"sensor.h"}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := l.Pages[0].Sensors; len(s) != 1 || s[0].Humidity != "sensor.h" {
+		t.Errorf("%+v", s)
+	}
+	if !slices.Contains(config.Default().Watched(l), "sensor.h") {
+		t.Error("humidity not watched")
 	}
 }

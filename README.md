@@ -52,6 +52,13 @@ kobo_timer: input_number.minuti_di_attesa   # oppure un numero di minuti
 
 Il conto parte da quando lo script è stato avviato, anche se non dal Kobo.
 
+Per mostrare l'umidità in piccolo accanto a una temperatura, aggiungi alla
+scheda del sensore:
+
+```yaml
+kobo_humidity: sensor.umidita_stanza
+```
+
 Le modifiche arrivano al Kobo appena salvate. Se la dashboard non si può
 leggere, valgono le liste di `dashboard.ini`.
 

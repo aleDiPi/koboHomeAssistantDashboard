@@ -72,6 +72,13 @@ func (c Config) Watched(l Layout) []string {
 	lists := [][]Item{l.Notifications}
 	for _, p := range l.Pages {
 		lists = append(lists, p.Sensors, p.Lights, p.Climate, p.Windows, p.Actions, p.Calendars)
+		var beside []Item
+		for _, s := range p.Sensors {
+			if s.Humidity != "" {
+				beside = append(beside, Item{Entity: s.Humidity})
+			}
+		}
+		lists = append(lists, beside)
 		var timers []Item
 		for _, a := range p.Actions {
 			// A timer is either a number of minutes or an entity.

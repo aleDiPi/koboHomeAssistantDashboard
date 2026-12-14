@@ -21,6 +21,8 @@ type Item struct {
 	Icon   string // optional Material Design icon, as in "mdi:floor-lamp"
 	// Timer gives a script a countdown: minutes, or the entity holding them.
 	Timer string
+	// Humidity is an entity shown in small beside the value of a sensor.
+	Humidity string
 }
 
 type Config struct {

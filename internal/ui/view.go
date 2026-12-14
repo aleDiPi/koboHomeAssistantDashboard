@@ -3,6 +3,7 @@ package ui
 
 import (
 	"fmt"
+	"golang.org/x/image/font"
 	"image"
 	"math"
 	"slices"
@@ -499,7 +500,16 @@ func drawSensor(f *Frame, m Model, b block, name string, st ha.State, available 
 	}
 	inner := r.Inset(14)
 	text(img, face(false, 20), name, inner, r.Min.Y+22, left, darkGray)
-	text(img, face(true, 46), value, inner, r.Min.Y+60, left, black)
+	big := face(true, 46)
+	text(img, big, value, inner, r.Min.Y+60, left, black)
+	if h, err := strconv.ParseFloat(m.States[b.item.Humidity].State, 64); err == nil {
+		// On the same baseline as the value.
+		small := face(false, 24)
+		baseline := func(f font.Face) int { return (f.Metrics().Ascent.Ceil() - f.Metrics().Descent.Ceil()) / 2 }
+		beside := inner
+		beside.Min.X += measure(big, value) + 14
+		text(img, small, strconv.FormatFloat(h, 'f', 0, 64)+"%", beside, r.Min.Y+60+baseline(big)-baseline(small), left, darkGray)
+	}
 
 	graph := image.Rect(inner.Min.X, r.Min.Y+90, inner.Max.X, r.Max.Y-30)
 	points := m.History[b.item.Entity]
