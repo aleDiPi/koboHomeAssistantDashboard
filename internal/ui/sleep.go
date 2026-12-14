@@ -27,9 +27,33 @@ func reading(m Model, entity string) string {
 	return "--"
 }
 
+var (
+	longWeekdays = [...]string{"domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"}
+)
+
+// Sizes of the boxes in the top right corner of the lock screen.
+const (
+	cornerEdge   = 16
+	cornerWidth  = 264
+	tempsHeight  = 82
+	clockHeight  = 112
+	cornerGap    = 12
+	cornerBottom = cornerEdge + tempsHeight + cornerGap + clockHeight
+)
+
+// clock draws the time and the day in a box at the right, from top down.
+func clock(img *image.Gray, m Model, w, top int) {
+	box := image.Rect(w-cornerEdge-cornerWidth, top, w-cornerEdge, top+clockHeight)
+	card(img, box, 20, 2, white, black)
+	inner := box.Inset(8)
+	text(img, face(true, 60), m.Now.Format("15:04"), inner, top+44, center, black)
+	day := fmt.Sprintf("%s %d %s", longWeekdays[m.Now.Weekday()], m.Now.Day(), longMonths[m.Now.Month()-1])
+	text(img, face(false, 22), day, inner, top+90, center, darkGray)
+}
+
 // temperatures draws the readings side by side, alike, in one box in the top
-// right corner.
-func temperatures(img *image.Gray, m Model, w int) {
+// right corner. It returns where the next box can start.
+func temperatures(img *image.Gray, m Model, w int) int {
 	var columns []config.Item
 	for _, c := range []config.Item{m.Config.Indoor, m.Config.Outdoor} {
 		if c.Entity != "" {
@@ -37,10 +61,10 @@ func temperatures(img *image.Gray, m Model, w int) {
 		}
 	}
 	if len(columns) == 0 {
-		return
+		return cornerEdge
 	}
-	const width, height, edge = 132, 82, 16
-	box := image.Rect(w-edge-width*len(columns), edge, w-edge, edge+height)
+	const width = cornerWidth / 2
+	box := image.Rect(w-cornerEdge-width*len(columns), cornerEdge, w-cornerEdge, cornerEdge+tempsHeight)
 	card(img, box, 20, 2, white, black)
 	for i, c := range columns {
 		x := box.Min.X + i*width
@@ -51,6 +75,7 @@ func temperatures(img *image.Gray, m Model, w int) {
 			fill(img, image.Rect(x, box.Min.Y+14, x+2, box.Max.Y-14), midGray)
 		}
 	}
+	return box.Max.Y + cornerGap
 }
 
 // tag writes s on a white pill, so that it reads over any picture.
@@ -82,19 +107,19 @@ func RenderSleep(m Model, w, h int) Frame {
 		text(img, face(true, 54), "In standby", img.Rect, h*55/100, center, black)
 	}
 
-	temperatures(img, m, w)
+	clock(img, m, w, temperatures(img, m, w))
 	// Alerts, such as an open window, only while there is one.
 	if labels := notices(m); len(labels) > 0 {
 		tag(img, strings.Join(labels, " · "), 22, w/2, h-96, center)
 	}
-	foot := "Tocca per aprire · " + m.Now.Format("15:04")
+	foot := "Tocca per aprire"
 	if m.Battery >= 0 {
 		foot += fmt.Sprintf(" · %d%%", m.Battery)
 	}
 	tag(img, foot, 19, w/2, h-48, center)
 	// Areas kept current while awake: nothing here can be tapped.
 	f.Regions = []Region{
-		{Rect: image.Rect(w/2, 0, w, 120)},
+		{Rect: image.Rect(w/2, 0, w, cornerBottom+cornerGap)},
 		{Rect: image.Rect(0, h-100, w, h)},
 	}
 	return f
