@@ -83,6 +83,8 @@ func TestReportWithoutMQTT(t *testing.T) {
 		switch {
 		case r.URL.Path == "/api/services/mqtt/publish":
 			return 400, "unknown service"
+		case r.URL.Path == "/api/config":
+			return 200, `{"state":"RUNNING","components":["sensor"]}`
 		case r.Method == http.MethodGet:
 			return 404, ""
 		}
@@ -94,5 +96,53 @@ func TestReportWithoutMQTT(t *testing.T) {
 	last := (*seen)[len(*seen)-1]
 	if last != `POST /api/states/sensor.kobo_batteria {"state":"80","attributes":{"friendly_name":"Kobo batteria","unit_of_measurement":"%"}}` {
 		t.Errorf("%s", last)
+	}
+}
+
+func TestNoPlainStatesWhileStarting(t *testing.T) {
+	for _, have := range []string{
+		`{"state":"STARTING","components":["sensor"]}`,
+		`{"state":"RUNNING","components":["mqtt"]}`,
+	} {
+		c, seen := server(t, func(r *http.Request) (int, string) {
+			switch {
+			case r.URL.Path == "/api/services/mqtt/publish":
+				return 400, "unknown service"
+			case r.URL.Path == "/api/config":
+				return 200, have
+			case r.Method == http.MethodGet:
+				return 404, ""
+			}
+			return 201, ""
+		})
+		if err := c.Report(battery); err == nil {
+			t.Error("no error: it would not be tried again")
+		}
+		for _, q := range *seen {
+			if strings.HasPrefix(q, "POST /api/states/") {
+				t.Errorf("%s: %s", have, q)
+			}
+		}
+	}
+}
+
+func TestDescribesAgainAfterReconnecting(t *testing.T) {
+	discoveryPause = 0
+	c, seen := server(t, func(r *http.Request) (int, string) {
+		if r.Method == http.MethodGet {
+			return 404, ""
+		}
+		return 200, "[]"
+	})
+	if err := c.Report(battery); err != nil {
+		t.Fatal(err)
+	}
+	first := len(*seen)
+	c.reannounce.Store(true)
+	if err := c.Report(battery); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(*seen) - first; got != first {
+		t.Errorf("%d requests after %d", got, first)
 	}
 }

@@ -32,10 +32,9 @@ func (a *App) updateLight(now time.Time) {
 	if !a.cfg.Frontlight.Manage {
 		return
 	}
-	states, connected, _ := a.src.Snapshot()
-	if !connected {
-		return // keep the current level while Home Assistant is unreachable
-	}
+	// Without a connection the last known states still apply: the light of a
+	// touch has to go out.
+	states, _, _ := a.src.Snapshot()
 	rules := a.cfg.Frontlight
 	// While asked to rest (at night, or with nobody home) there is no faint
 	// light either: only a touch lights the screen.

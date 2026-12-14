@@ -4,7 +4,9 @@ package ha
 // Assistant gets a "Kobo" device through MQTT discovery; the messages go through
 // the mqtt.publish service, so the broker's credentials are not needed. Without
 // MQTT they are plain states of the REST API, which vanish when Home Assistant
-// restarts until the next report.
+// restarts until the next report. A plain state takes the entity id away from
+// the MQTT entity until the next restart, so it is written only when Home
+// Assistant is fully up and has no MQTT.
 
 import (
 	"bytes"
@@ -13,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -49,6 +52,7 @@ const (
 var (
 	reportClient = &http.Client{Timeout: 10 * time.Second}
 	errNoMQTT    = errors.New("no MQTT in Home Assistant")
+	errStarting  = errors.New("Home Assistant is still starting")
 	// Time for Home Assistant to create new entities before their first value.
 	discoveryPause = 2 * time.Second
 )
@@ -86,11 +90,37 @@ func (c *Client) request(method, path string, body any) (int, []byte, error) {
 func (c *Client) Report(sensors []Sensor) error {
 	c.reporting.Lock()
 	defer c.reporting.Unlock()
+	// After a new connection Home Assistant may have restarted: describe the
+	// entities again, removing any plain state in their way.
+	if c.reannounce.Swap(false) {
+		c.announced = nil
+	}
 	err := c.reportMQTT(sensors)
 	if errors.Is(err, errNoMQTT) {
+		if err := c.withoutMQTT(); err != nil {
+			return err
+		}
 		return c.reportStates(sensors)
 	}
 	return err
+}
+
+// withoutMQTT makes sure mqtt.publish is missing because there is no MQTT, not
+// because Home Assistant has not loaded it yet.
+func (c *Client) withoutMQTT() error {
+	status, answer, err := c.request(http.MethodGet, "/api/config", nil)
+	if err != nil {
+		return err
+	}
+	var have struct {
+		State      string   `json:"state"`
+		Components []string `json:"components"`
+	}
+	if status != http.StatusOK || json.Unmarshal(answer, &have) != nil ||
+		have.State != "RUNNING" || slices.Contains(have.Components, "mqtt") {
+		return errStarting
+	}
+	return nil
 }
 
 func (c *Client) reportStates(sensors []Sensor) error {

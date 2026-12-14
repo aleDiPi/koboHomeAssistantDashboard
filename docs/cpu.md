@@ -85,6 +85,9 @@ pulizia mostrerebbe prima solo bianco e nero e poi lampeggerebbe comunque.
   dice se è collegato. La tensione che il Glo dichiara non è una tensione vera e
   non viene pubblicata.
 
+- Senza alimentazione la batteria non dura un giorno intero: partita dal 72%,
+  dopo al più 24 ore senza presa il Kobo era spento (13-14 dicembre 2026).
+
 ## Errori già fatti, da non ripetere
 
 - Dare per presente `ondemand`: la modalità normale finiva su `userspace`, fermo

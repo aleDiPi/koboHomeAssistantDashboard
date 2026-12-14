@@ -60,6 +60,7 @@ var ErrAuth = errors.New("token rejected")
 type Client struct {
 	reporting  sync.Mutex
 	announced  map[string]bool // MQTT entities already described
+	reannounce atomic.Bool     // describe them again: new connection
 	url, token string
 	cfg        config.Config
 	layout     config.Layout
@@ -286,6 +287,7 @@ func (c *Client) session(ctx context.Context) error {
 	c.connected, c.lastErr = true, nil
 	c.states = map[string]State{}
 	c.mu.Unlock()
+	c.reannounce.Store(true)
 
 	updatesID := 0
 	if c.cfg.Dashboard != "" {
