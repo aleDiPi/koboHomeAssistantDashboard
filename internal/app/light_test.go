@@ -55,7 +55,7 @@ func TestTheTouchLightGoesOutWithoutConnection(t *testing.T) {
 		t.Fatalf("touched: %d", a.light)
 	}
 	a.updateLight(now.Add(a.cfg.Frontlight.TouchTime))
-	if a.light != a.cfg.Frontlight.NightLevel {
+	if a.light != 0 {
 		t.Errorf("later: %d", a.light)
 	}
 }
