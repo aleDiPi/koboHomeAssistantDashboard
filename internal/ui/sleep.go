@@ -110,7 +110,7 @@ func RenderSleep(m Model, w, h int) Frame {
 
 	top := temperatures(img, m, w)
 	clock(img, m, w, top)
-	rainBoxes(img, m, w, top+clockHeight+cornerGap)
+	rainBox(img, m, w, top+clockHeight+cornerGap)
 	// Alerts, such as an open window, only while there is one.
 	if labels := notices(m); len(labels) > 0 {
 		tag(img, strings.Join(labels, " · "), 22, w/2, h-96, center)

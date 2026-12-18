@@ -37,24 +37,23 @@ func rain(m Model) (today, tomorrow bool) {
 	return today, tomorrow
 }
 
-// rainBoxes draws from top down, at the right, a framed icon for rain today
-// and one, with a calendar, for rain tomorrow.
-func rainBoxes(img *image.Gray, m Model, w, top int) {
+// rainBox draws from top down, at the right, one framed icon: rain, with a
+// calendar if it is expected tomorrow, whether or not it rains today too.
+func rainBox(img *image.Gray, m Model, w, top int) {
 	today, tomorrow := rain(m)
-	right := w - cornerEdge
-	box := func(icons ...string) {
-		const step = 52
-		r := image.Rect(right-step*len(icons)-20, top, right, top+rainHeight)
-		card(img, r, 20, 2, white, black)
-		for i, name := range icons {
-			icon(img, name, 44, r.Min.X+10+step*i+step/2, top+rainHeight/2, black)
-		}
-		right = r.Min.X - cornerGap
+	var icons []string
+	switch {
+	case tomorrow:
+		icons = []string{"weather-pouring", "calendar"}
+	case today:
+		icons = []string{"weather-pouring"}
+	default:
+		return
 	}
-	if tomorrow {
-		box("weather-pouring", "calendar")
-	}
-	if today {
-		box("weather-pouring")
+	const step = 52
+	r := image.Rect(w-cornerEdge-step*len(icons)-20, top, w-cornerEdge, top+rainHeight)
+	card(img, r, 20, 2, white, black)
+	for i, name := range icons {
+		icon(img, name, 44, r.Min.X+10+step*i+step/2, top+rainHeight/2, black)
 	}
 }

@@ -59,8 +59,8 @@ scheda del sensore:
 kobo_humidity: sensor.umidita_stanza
 ```
 
-Per le icone della pioggia sulla schermata di blocco (oggi, e domani con un
-calendario), indica in cima alla dashboard un'entità meteo:
+Per l'icona della pioggia sulla schermata di blocco (se piove solo oggi; con un
+calendario se è prevista domani), indica in cima alla dashboard un'entità meteo:
 
 ```yaml
 kobo_weather: weather.casa
