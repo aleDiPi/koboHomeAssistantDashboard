@@ -38,7 +38,8 @@ const (
 	tempsHeight  = 82
 	clockHeight  = 112
 	cornerGap    = 12
-	cornerBottom = cornerEdge + tempsHeight + cornerGap + clockHeight
+	rainHeight   = 72
+	cornerBottom = cornerEdge + tempsHeight + cornerGap + clockHeight + cornerGap + rainHeight
 )
 
 // clock draws the time and the day in a box at the right, from top down.
@@ -107,7 +108,9 @@ func RenderSleep(m Model, w, h int) Frame {
 		text(img, face(true, 54), "In standby", img.Rect, h*55/100, center, black)
 	}
 
-	clock(img, m, w, temperatures(img, m, w))
+	top := temperatures(img, m, w)
+	clock(img, m, w, top)
+	rainBoxes(img, m, w, top+clockHeight+cornerGap)
 	// Alerts, such as an open window, only while there is one.
 	if labels := notices(m); len(labels) > 0 {
 		tag(img, strings.Join(labels, " · "), 22, w/2, h-96, center)

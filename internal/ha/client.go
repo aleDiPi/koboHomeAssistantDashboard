@@ -66,6 +66,7 @@ type Client struct {
 	layout     config.Layout
 	history    map[string][]Point
 	events     []Event
+	forecast   []Forecast
 
 	mu        sync.Mutex
 	conn      *wsConn // nil while disconnected
@@ -329,6 +330,18 @@ func (c *Client) session(ctx context.Context) error {
 		eventsID.Store(int64(id))
 		return err
 	}
+	var forecastID atomic.Int64
+	fetchForecast := func() error {
+		if layout.Weather == "" {
+			return nil
+		}
+		id, err := c.send(forecastRequest(layout.Weather))
+		forecastID.Store(int64(id))
+		return err
+	}
+	if err := fetchForecast(); err != nil {
+		return err
+	}
 	if err := fetchHistory(); err != nil {
 		return err
 	}
@@ -346,7 +359,7 @@ func (c *Client) session(ctx context.Context) error {
 			case <-done:
 				return
 			case <-h.C:
-				if err := errors.Join(fetchHistory(), fetchEvents()); err != nil {
+				if err := errors.Join(fetchHistory(), fetchEvents(), fetchForecast()); err != nil {
 					w.Close()
 					return
 				}
@@ -403,13 +416,26 @@ func (c *Client) session(ctx context.Context) error {
 			c.events = events
 			c.mu.Unlock()
 			c.notify()
-		case m.Type == "result" && m.Success != nil && !*m.Success && (int64(m.ID) == historyID.Load() || int64(m.ID) == eventsID.Load()):
+		case m.Type == "result" && int64(m.ID) == forecastID.Load() && m.Success != nil && *m.Success:
+			forecast, err := parseForecast(m.Result)
+			if err != nil {
+				log.Printf("home assistant: forecast: %v", err)
+				continue
+			}
+			c.mu.Lock()
+			c.forecast = forecast
+			c.mu.Unlock()
+			c.notify()
+		case m.Type == "result" && m.Success != nil && !*m.Success && (int64(m.ID) == forecastID.Load() || int64(m.ID) == historyID.Load() || int64(m.ID) == eventsID.Load()):
 			// While Home Assistant is still starting, history and calendars
 			// are not there yet: ask again soon.
 			log.Printf("home assistant: command %d failed, retrying: %s", m.ID, m.Error)
 			again := fetchHistory
-			if int64(m.ID) == eventsID.Load() {
+			switch int64(m.ID) {
+			case eventsID.Load():
 				again = fetchEvents
+			case forecastID.Load():
+				again = fetchForecast
 			}
 			time.AfterFunc(retryFetch, func() {
 				select {

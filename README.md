@@ -59,6 +59,13 @@ scheda del sensore:
 kobo_humidity: sensor.umidita_stanza
 ```
 
+Per le icone della pioggia sulla schermata di blocco (oggi, e domani con un
+calendario), indica in cima alla dashboard un'entità meteo:
+
+```yaml
+kobo_weather: weather.casa
+```
+
 Le modifiche arrivano al Kobo appena salvate. Se la dashboard non si può
 leggere, valgono le liste di `dashboard.ini`.
 

@@ -23,6 +23,7 @@ type Layout struct {
 	Pages         []Page
 	Notifications []Item        // chips in the header while on or open
 	SavingWhen    string        // entity that asks the processor to rest
+	Weather       string        // weather entity telling whether it rains
 	LockAfter     time.Duration // idle time before the lock screen, 0: as configured
 }
 
@@ -99,6 +100,9 @@ func (c Config) Watched(l Layout) []string {
 		if id != "" {
 			lists = append(lists, []Item{{Entity: id}})
 		}
+	}
+	if l.Weather != "" {
+		lists = append(lists, []Item{{Entity: l.Weather}})
 	}
 	if c.Frontlight.Manage {
 		var light []Item

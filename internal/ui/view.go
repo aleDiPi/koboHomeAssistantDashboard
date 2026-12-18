@@ -70,6 +70,7 @@ type Model struct {
 	Now       time.Time
 	View      View
 	Events    []ha.Event
+	Forecast  []ha.Forecast
 	Page      int
 	// Target temperatures chosen by the user and not yet confirmed.
 	Pending map[string]float64

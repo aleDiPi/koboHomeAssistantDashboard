@@ -90,6 +90,9 @@ func (d *Demo) Reconnect() {}
 // Report discards the sensors: there is no server.
 func (d *Demo) Report([]ha.Sensor) error { return nil }
 
+// Forecast has nothing to tell without a weather entity.
+func (d *Demo) Forecast() []ha.Forecast { return nil }
+
 // Events invents a few appointments.
 func (d *Demo) Events() []ha.Event {
 	now := time.Now().Truncate(time.Hour)

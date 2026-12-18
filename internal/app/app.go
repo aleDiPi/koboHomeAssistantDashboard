@@ -25,6 +25,7 @@ type Source interface {
 	Updates() <-chan struct{}
 	History() map[string][]ha.Point
 	Events() []ha.Event
+	Forecast() []ha.Forecast
 	Layout() config.Layout
 	Call(domain, service, entity string, data map[string]any) error
 	// Reconnect starts afresh after the device has slept.
@@ -280,6 +281,7 @@ func (a *App) model() ui.Model {
 		UpdateReady: a.updateReady && !a.autoUpdate, UpdateFailed: a.updateFailed,
 
 		History: a.src.History(), Battery: a.battery, Events: a.src.Events(),
+		Forecast: a.src.Forecast(),
 	}
 	switch {
 	case errors.Is(err, ha.ErrAuth):
